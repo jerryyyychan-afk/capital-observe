@@ -1,0 +1,6 @@
+@import '../shared/src/tokens.css';
+@import '../shared/src/styles.css';
+@import '../shared/src/observatory.css';
+@import '../shared/src/prism.css';
+
+@import '../shared/src/next.css';

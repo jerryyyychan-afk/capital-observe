@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { assessDraft } from '../src/draft-validation.ts';
+import { mutate } from '../server/mutations.ts';
+import { money, type Category, type State } from '../src/domain.ts';
+import type { Draft } from '../server/import.ts';
+const categories:Category[]=[{id:'bank',name:'活期存款',group:'CASH',enabled:true,fire:true},{id:'gold',name:'黄金',group:'STABLE',enabled:true,fire:true}];
+const draft=(patch:Partial<Draft>={}):Draft=>({date:'2026-10-23',values:{bank:'12,345.67',gold:'54,321.09'},reportedTotal:'',warnings:[],...patch});
+test('formatted amounts and optional total are valid and can be saved',()=>{const d=draft(),a=assessDraft(d,categories);assert.equal(a.error,'');assert.equal(a.sum,6666676);const state:State={categories,snapshots:[],flows:[],reservations:[],policies:[],settings:[],reconciliations:[]};const saved=mutate(state,'snapshots',{snapshots:[{date:d.date,note:'',values:Object.fromEntries(Object.entries(d.values).map(([k,v])=>[k,money(v)]))}]});assert.equal(saved.snapshots.length,1);});
+test('missing balance is named, not silently treated as zero; valid subtotal survives',()=>{const a=assessDraft(draft({values:{bank:'12,345.67',gold:''}}),categories);assert.equal(a.sum,1234567);assert.equal(a.complete,false);assert.equal(a.issues[0].field,'amount-gold');assert.match(a.error,/黄金.*没有持仓请填 0/);});
+test('invalid date does not zero valid balances',()=>{const a=assessDraft(draft({date:''}),categories);assert.equal(a.sum,6666676);assert.equal(a.issues[0].field,'record-date');});
+test('invalid precision identifies only the offending asset',()=>{const a=assessDraft(draft({values:{bank:'1.234',gold:'20'}}),categories);assert.equal(a.sum,2000);assert.equal(a.issues.length,1);assert.equal(a.issues[0].field,'amount-bank');});
+test('reported total mismatch and bad total do not erase subtotal',()=>{for(const reportedTotal of ['0','oops']) {const a=assessDraft(draft({reportedTotal}),categories);assert.equal(a.sum,6666676);assert.equal(a.issues[0].field,'reported-total');} assert.equal(assessDraft(draft({reportedTotal:'66,666.76'}),categories).error,'');});
+test('future categories and explicit zero remain valid',()=>{const c=[...categories,{...categories[1],id:'future',introducedOn:'2026-11-01'}];const a=assessDraft(draft({values:{bank:'0',gold:'0'}}),c);assert.equal(a.error,'');assert.equal(a.sum,0);});

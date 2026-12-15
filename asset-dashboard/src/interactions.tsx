@@ -1,0 +1,173 @@
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+export type DetailRow = readonly [string, string];
+/** One detail surface for pointer, keyboard and touch, outside clipped chart/card containers. */
+export function DataHint({
+  label,
+  rows,
+  note,
+  children,
+  className = '',
+}: {
+  label: string;
+  rows: readonly DetailRow[];
+  note?: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({ left: 0, top: 0, ready: false });
+  const cancel = () => clearTimeout(timer.current);
+  const show = () => {
+    cancel();
+    setOpen(true);
+  };
+  const leave = () => {
+    cancel();
+    timer.current = setTimeout(() => setOpen(false), 140);
+  };
+  const close = () => {
+    cancel();
+    setOpen(false);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useLayoutEffect(() => {
+    if (!open || !trigger.current || !tip.current) return;
+    const anchor = trigger.current.getBoundingClientRect(),
+      box = tip.current.getBoundingClientRect();
+    const above = anchor.top - box.height - 10;
+    setPosition({
+      left: Math.max(
+        12,
+        Math.min(innerWidth - box.width - 12, anchor.left + anchor.width / 2 - box.width / 2),
+      ),
+      top: Math.max(
+        12,
+        Math.min(innerHeight - box.height - 12, above >= 12 ? above : anchor.bottom + 10),
+      ),
+      ready: true,
+    });
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    const outside = (e: PointerEvent) => {
+      if (!trigger.current?.contains(e.target as Node) && !tip.current?.contains(e.target as Node))
+        close();
+    };
+    const scrolled = (e: Event) => {
+      if (!tip.current?.contains(e.target as Node)) close();
+    };
+    document.addEventListener('keydown', dismiss);
+    document.addEventListener('pointerdown', outside);
+    window.addEventListener('scroll', scrolled, true);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('keydown', dismiss);
+      document.removeEventListener('pointerdown', outside);
+      window.removeEventListener('scroll', scrolled, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className={`data-hint-trigger static ${className}`}
+        aria-label={`${label}，查看详情`}
+        aria-describedby={open ? id : undefined}
+        onPointerEnter={(e) => {
+          if (e.pointerType !== 'touch') show();
+        }}
+        onPointerLeave={leave}
+        onFocus={(e) => {
+          if (e.currentTarget.matches(':focus-visible')) show();
+        }}
+        onBlur={close}
+        onClick={show}
+      >
+        {children}
+      </button>
+      {open &&
+        createPortal(
+          <div
+            ref={tip}
+            id={id}
+            role="tooltip"
+            className="data-hint"
+            style={{
+              left: position.left,
+              top: position.top,
+              visibility: position.ready ? 'visible' : 'hidden',
+            }}
+            onPointerEnter={cancel}
+            onPointerLeave={leave}
+          >
+            <div className="data-hint-heading">
+              <span className="data-hint-dot" />
+              {label}
+            </div>
+            <dl>
+              {rows.map(([name, value]) => (
+                <div key={name}>
+                  <dt>{name}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {note && <p>{note}</p>}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+const cardSelector =
+  '.wealth, .metric, .insight, .fire-metrics > div, .panel, .chart-section, .allocation-instrument';
+/** Pointer movement only changes the decorative light layer, never the data or layout. */
+export function useCardLight() {
+  const current = useRef<HTMLElement | null>(null);
+  const frame = useRef(0);
+  const clear = () => {
+    cancelAnimationFrame(frame.current);
+    if (current.current) delete current.current.dataset.lightActive;
+    current.current = null;
+  };
+  useEffect(() => {
+    const preference = matchMedia('(prefers-reduced-motion: reduce)');
+    preference.addEventListener('change', clear);
+    window.addEventListener('blur', clear);
+    return () => {
+      clear();
+      preference.removeEventListener('change', clear);
+      window.removeEventListener('blur', clear);
+    };
+  }, []);
+  return {
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === 'touch' || matchMedia('(prefers-reduced-motion: reduce)').matches)
+        return;
+      const card = (e.target as Element).closest<HTMLElement>(cardSelector);
+      if (card !== current.current) {
+        clear();
+        current.current = card;
+      }
+      if (!card) return;
+      const { clientX, clientY } = e;
+      cancelAnimationFrame(frame.current);
+      frame.current = requestAnimationFrame(() => {
+        const box = card.getBoundingClientRect();
+        card.style.setProperty('--light-x', `${clientX - box.left}px`);
+        card.style.setProperty('--light-y', `${clientY - box.top}px`);
+        card.dataset.lightActive = 'true';
+      });
+    },
+    onPointerLeave: clear,
+  };
+}

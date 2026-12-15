@@ -1,0 +1,10 @@
+import {Store} from '../server/store.ts';
+import {writeFileSync,chmodSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const state=new Store(path.join(root,'data')).state();
+state.snapshots=state.snapshots.map(({source,...s})=>s);
+const output=path.join(root,'data','capital-cloud.json');
+writeFileSync(output,JSON.stringify(state),{mode:0o600});chmodSync(output,0o600);
+console.log(`已导出 ${state.snapshots.length} 期记录及 FIRE 参数。\n${output}\n此文件包含私人财务数据，仅上传至你的私有资本观察站点。`);

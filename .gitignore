@@ -1,0 +1,15 @@
+**/.DS_Store
+**/data/
+**/outputs/
+**/.oil-ui/
+**/.env*
+**/.dev.vars*
+**/.sites-runtime/
+**/.wrangler/
+**/node_modules/
+**/dist/
+*.sqlite*
+*.db
+*.tsbuildinfo
+*.pem
+*.key

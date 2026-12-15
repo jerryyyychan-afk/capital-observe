@@ -1,0 +1,52 @@
+/* Capital Observatory UI contract. See UI_SPEC.md before adding values. */
+:root {
+  --font-caption: 12px;
+  --font-body: 14px;
+  --font-section: 16px;
+  --font-title: 24px;
+  --font-display: 32px;
+  --font-hero: 48px;
+  --leading-tight: 1.2;
+  --leading-body: 1.5;
+  --leading-copy: 1.6;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --radius-small: 6px;
+  --radius-control: 12px;
+  --radius-card: 20px;
+  --radius-pill: 999px;
+
+  --card-gap: var(--space-3);
+  --card-padding: var(--space-6);
+  --page-gutter: var(--space-6);
+  --control-height: 40px;
+  --control-compact: 32px;
+  --sidebar-width: 208px;
+  --inspector-width: 320px;
+}
+@media (max-width: 1200px) {
+  :root {
+    --sidebar-width: 184px;
+    --inspector-width: 288px;
+  }
+}
+@media (max-width: 960px) {
+  :root {
+    --sidebar-width: 72px;
+  }
+}
+@media (max-width: 600px) {
+  :root {
+    --card-padding: var(--space-4);
+    --page-gutter: var(--space-3);
+    --control-height: 44px;
+  }
+}

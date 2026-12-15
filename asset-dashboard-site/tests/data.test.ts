@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validate} from '../lib/validate.ts';
+import {allocation,initialCategories,emptySettings,type State} from '../lib/domain.ts';
+const fixture=():State=>({categories:initialCategories,snapshots:[{date:'2026-01-01',values:Object.fromEntries(initialCategories.map(c=>[c.id,10000])),note:'example',source:'private.png'}],settings:[{date:'2026-01-01',value:emptySettings()}],policies:[],flows:[],reservations:[],reconciliations:[]});
+test('structured import strips local screenshot reference',()=>assert.equal(validate(fixture()).snapshots[0].source,undefined));
+test('invalid total is rejected',()=>{const s=fixture();s.snapshots[0].reportedTotal=1;assert.throws(()=>validate(s));});
+test('duplicate dates rejected',()=>{const s=fixture();s.snapshots.push(s.snapshots[0]);assert.throws(()=>validate(s));});
+test('invalid FIRE parameter rejected',()=>{const s=fixture();s.settings[0].value.withdrawal=-1;assert.throws(()=>validate(s));});
+test('cash cap and targets sum to total',()=>{const s=fixture();s.snapshots[0].values.bank=300000000;const a=allocation(s,s.snapshots[0]);assert.equal(a.targets.CASH,15000000);assert.equal(Object.values(a.targets).reduce((x,y)=>x+y,0),300130000);});
