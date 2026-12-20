@@ -284,6 +284,10 @@ export function mount(
   geos.add(lite);
   const pageGeo = bundleGeometry(true);
   geos.add(pageGeo);
+  // Contact occlusion on buried paper faces, including the turned-over strap.
+  const covered = new T.InstancedBufferAttribute(new Float32Array(15000), 1);
+  for (const g of [geo, lite]) g.setAttribute('covered', covered);
+  pageGeo.setAttribute('covered', new T.InstancedBufferAttribute(new Float32Array(600), 1));
   const leaves = new T.InstancedMesh(pageGeo, note, 600);
   leaves.frustumCulled = false;
   leaves.receiveShadow = true;
@@ -324,8 +328,14 @@ export function mount(
     to: Tower[] = [],
     live: Tower[] = [],
     start = 0;
-  let yaw = -0.62,
-    pitch = 22 * rad,
+  // Track the framing of the card independently of the fullscreen viewport. A
+  // resize preserves the horizontal field and reveals more room above and below.
+  let cardAspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+  let narrow = canvas.clientWidth <= 650;
+  const homeTilt = () => (narrow ? 20 : 14) * rad;
+  let memory: { yaw: number; pitch: number; zoom: number } | undefined;
+  let yaw = initial.cover ? 0 : -0.62,
+    pitch = initial.cover ? homeTilt() : 22 * rad,
     zoom = 1,
     dyaw = yaw,
     dpitch = pitch,
@@ -382,12 +392,7 @@ export function mount(
 
     const reset = next.single !== config.single || next.cover !== config.cover;
     if (reset) {
-      if (next.cover) {
-        yaw = -0.62;
-        pitch = 22 * rad;
-        zoom = 1;
-        dist = 0;
-      }
+      if (config.cover) memory = { yaw: dyaw, pitch: dpitch, zoom: dzoom };
       dyaw = next.single ? 0.13 : -0.62;
       dpitch = (next.single ? 10 : 22) * rad;
       dzoom = 1;
@@ -396,6 +401,11 @@ export function mount(
     if (changed) dzoom = 1;
     if (!!next.cover !== portrait.value) {
       const hero = !!next.cover;
+      if (hero && !config.cover) {
+        yaw = dyaw = memory?.yaw ?? 0;
+        pitch = dpitch = memory?.pitch ?? homeTilt();
+        zoom = dzoom = memory?.zoom ?? 1;
+      }
       portrait.value = hero;
       scene.environmentIntensity = hero ? 0.22 : 0.38;
       ambient.intensity = hero ? 0.26 : 0.6;
@@ -415,9 +425,13 @@ export function mount(
     plan = layout(next);
 
     column.visible = next.single && next.props !== false;
-    props.visible = !next.cover && !next.single && next.parts.length === 1 && next.props !== false;
-    if (!next.cover) cup.position.set(865, 0, -786);
-    phone.position.set(next.natural ? 4 : 66, 0, next.natural ? 388 : 342);
+    props.visible = !next.single && next.parts.length === 1 && next.props !== false;
+    cup.position.set(next.cover ? -1050 : 865, 0, next.cover ? -420 : -786);
+    phone.position.set(
+      next.cover ? 381 : next.natural ? 4 : 66,
+      0,
+      next.cover ? 155 : next.natural ? 388 : 342,
+    );
     if (next.natural && !next.single && next.parts.length === 1) {
       plan.height = Math.max(
         ...(next.cover ? coverPiles : naturalPiles)(Math.max(next.parts[0].amount, next.goal)).map(
@@ -540,6 +554,15 @@ export function mount(
           temp.scale.set(1, thick / 10, 1);
           temp.updateMatrix();
           cash.setMatrixAt(idx, temp.matrix);
+          const gapAbove = y + 20 >= h ? drops.get(i) : undefined;
+          covered.setX(
+            idx,
+            y + 10 >= h
+              ? 0
+              : gapAbove
+                ? T.MathUtils.smoothstep(elapsed - gapAbove.delay, 650, 744)
+                : 1,
+          );
           const brightness =
             (0.94 + rnd() * 0.08) *
             t.dim *
@@ -582,6 +605,9 @@ export function mount(
     leaves.count = exposed;
     leaves.instanceMatrix.needsUpdate = true;
     if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+    covered.clearUpdateRanges();
+    covered.addUpdateRange(0, idx);
+    covered.needsUpdate = idx > 0;
     cash.count = idx;
     cash.instanceMatrix.needsUpdate = true;
     cash.boundingSphere = null;
@@ -652,9 +678,9 @@ export function mount(
           ((w * 0.93 + d * 0.54) * (tabletop ? 1.07 : 0.965)) / aspect,
           (d * 0.52 + w * 0.3 + Math.max(100, height) * 0.87) * 1.72,
         );
-    const coverNarrow = canvas.clientWidth <= 650;
+    const coverNarrow = narrow;
     const extraHeight = Math.max(0, referenceHeight - 150);
-    const coverSpan = Math.max(215 + extraHeight * 1.52, (coverNarrow ? 365 : 630) / aspect);
+    const coverSpan = Math.max(215 + extraHeight * 1.52, (coverNarrow ? 365 : 630) / cardAspect);
     const fit = config.cover
       ? coverSpan / (2 * Math.tan((cam.fov * rad) / 2))
       : config.single
@@ -688,31 +714,32 @@ export function mount(
     ty = ease(ty, y);
     tx = ease(tx, center);
     tz = ease(tz, z);
-    if (config.cover)
-      cam.position.set(
-        0,
-        ty + dist * Math.sin((coverNarrow ? 20 : 14) * rad),
-        dist * Math.cos((coverNarrow ? 20 : 14) * rad),
-      );
-    else
-      cam.position.set(
-        tx + dist * Math.sin(yaw) * Math.cos(pitch),
-        ty + dist * Math.sin(pitch),
-        tz + dist * Math.cos(yaw) * Math.cos(pitch),
-      );
+    // Clear the deep rows when orbiting behind the arrangement at table level.
+    const behind = config.cover ? T.MathUtils.smoothstep(-Math.cos(yaw), 0.12, 0.63) : 0;
+    const clearance = Math.asin(T.MathUtils.clamp((plan.height + 32 - ty) / dist, 0, 0.94));
+    const elevation = T.MathUtils.lerp(pitch, Math.max(pitch, clearance), behind);
+    cam.position.set(
+      tx + dist * Math.sin(yaw) * Math.cos(elevation),
+      ty + dist * Math.sin(elevation),
+      tz + dist * Math.cos(yaw) * Math.cos(elevation),
+    );
     cam.lookAt(tx, ty, tz);
     if (config.cover) {
+      cam.zoom = (zoom * aspect) / cardAspect;
       cam.setViewOffset(
         aspect,
         1,
         coverNarrow
           ? 0
-          : -aspect * (0.173 + 0.045 * (1 - T.MathUtils.smoothstep(aspect, 2.25, 3.14))),
-        coverNarrow ? -0.165 : 0,
+          : -aspect * (0.173 + 0.045 * (1 - T.MathUtils.smoothstep(cardAspect, 2.25, 3.14))),
+        coverNarrow ? (-0.165 * aspect) / cardAspect : 0,
         aspect,
         1,
       );
-    } else if (cam.view?.enabled) cam.clearViewOffset();
+    } else if (cam.view?.enabled) {
+      cam.zoom = 1;
+      cam.clearViewOffset();
+    }
     if (optics && tabletop) optics.draw(scene, dist, zoom, !!config.cover);
     else renderer.render(scene, cam);
     if (welcome) {
@@ -724,6 +751,7 @@ export function mount(
   }
   const pointers = new Map<number, T.Vector2>();
   const ray = new T.Raycaster();
+  let pendingHit: number | undefined;
   let origin = new T.Vector2(),
     drag = false,
     lastTap = 0,
@@ -739,9 +767,20 @@ export function mount(
     const [a, b] = [...pointers.values()];
     return b ? a.distanceTo(b) : 0;
   }
-  const clampZoom = (n: number) => T.MathUtils.clamp(n, 0.5, config.single ? 3 : 3.8);
+  const clampZoom = (n: number) =>
+    T.MathUtils.clamp(n, config.cover ? 0.68 : 0.5, config.cover ? 2.85 : config.single ? 3 : 3.8);
+  function rotate(dx: number, dy: number) {
+    const step = config.cover ? 0.004 : 0.007;
+    dyaw -= dx * step;
+    dpitch = T.MathUtils.clamp(
+      dpitch + dy * (config.cover ? 0.003 : 0.005),
+      config.single ? 0.035 : config.cover ? 0.125 : 0.24,
+      config.single ? 0.63 : 1.39,
+    );
+  }
   on('pointerdown', (e) => {
     if (e.button !== 0) return;
+    clearTimeout(pendingHit);
     canvas.setPointerCapture(e.pointerId);
     origin = new T.Vector2(e.clientX, e.clientY);
     pointers.set(e.pointerId, origin.clone());
@@ -759,12 +798,7 @@ export function mount(
       drag = true;
     } else if (drag || p.distanceTo(origin) > 3) {
       drag = true;
-      dyaw -= dx * 0.007;
-      dpitch = T.MathUtils.clamp(
-        dpitch + dy * 0.005,
-        config.single ? 0.035 : 0.24,
-        config.single ? 0.63 : 1.39,
-      );
+      rotate(dx, dy);
     }
     invalidate();
   });
@@ -782,6 +816,7 @@ export function mount(
       tapPoint.copy(origin);
     }
 
+    if (canvas.closest('.wv-cover')) return;
     const rect = canvas.getBoundingClientRect();
     ray.setFromCamera(
       new T.Vector2(
@@ -791,19 +826,40 @@ export function mount(
       cam,
     );
     const hit = ray.intersectObject(cash, false)[0]?.instanceId;
-    select(hit == null ? '' : ids[hit]);
+    const id = hit == null ? '' : ids[hit];
+    // Wait for a second tap before opening a sheet over the reset gesture.
+    pendingHit = window.setTimeout(() => {
+      if (!canvas.closest('.wv-cover')) select(id);
+    }, 340);
   });
   on('wheel', (e) => {
+    const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1);
+    const next = clampZoom(dzoom * Math.exp(-delta * (e.ctrlKey ? 0.009 : 0.00165)));
+    if (next === dzoom && !e.ctrlKey && canvas.closest('.wv-cover')) return;
     e.preventDefault();
-    dzoom = clampZoom(dzoom * Math.exp(-e.deltaY * 0.0015));
+    dzoom = next;
     invalidate();
   });
   function reset() {
-    dyaw = config.single ? 0.13 : -0.62;
-    dpitch = (config.single ? 10 : 22) * rad;
+    clearTimeout(pendingHit);
+    dyaw = config.cover ? 0 : config.single ? 0.13 : -0.62;
+    dpitch = config.cover ? homeTilt() : (config.single ? 10 : 22) * rad;
     dzoom = 1;
     invalidate();
   }
+  on('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '+' || e.key === '=') dzoom = clampZoom(dzoom * 1.15);
+    else if (e.key === '-') dzoom = clampZoom(dzoom / 1.15);
+    else if (e.key === '0' || e.key === 'Home') reset();
+    else if (e.key === 'ArrowLeft') rotate(-26, 0);
+    else if (e.key === 'ArrowRight') rotate(26, 0);
+    else if (e.key === 'ArrowUp') rotate(0, 26);
+    else if (e.key === 'ArrowDown') rotate(0, -26);
+    else return;
+    e.preventDefault();
+    invalidate();
+  });
   on('dblclick', reset);
   canvas.addEventListener(
     'webglcontextlost',
@@ -814,7 +870,12 @@ export function mount(
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
-    if (config.cover) renderer.shadowMap.needsUpdate = true;
+    if (canvas.closest('.wv-cover')) {
+      const home = homeTilt();
+      narrow = w <= 650;
+      cardAspect = w / h;
+      if (config.cover && Math.abs(dpitch - home) < 0.001) dpitch = homeTilt();
+    }
     cam.aspect = w / h;
     cam.updateProjectionMatrix();
     renderer.setPixelRatio(
@@ -844,14 +905,15 @@ export function mount(
       update(next);
     },
     inspect() {
-      dyaw = -0.72;
-      dpitch = 0.54;
+      dyaw = config.cover ? -0.14 : -0.72;
+      dpitch = config.cover ? 0.72 : 0.54;
       dzoom = 2.25;
       invalidate();
     },
     reset,
     dispose() {
       dead = true;
+      clearTimeout(pendingHit);
       ctl.abort();
       cancelAnimationFrame(frame);
       obs.disconnect();

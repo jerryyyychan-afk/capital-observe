@@ -91,7 +91,7 @@ export function bundleGeometry(leaves = false, coarse = false) {
           side * (77.5 + offset[levels.indexOf(t)]),
           crown(side, z) * (1 - t) -
             5 * t +
-            0.09 * Math.sin(t * 19 + z * 3) * Math.sin(t * Math.PI),
+            0.21 * Math.sin(t * 19 + z * 3) * Math.sin(t * Math.PI),
           z * 38.5,
           4 + (z + 1) * 764,
           906 + t * 106,
@@ -100,7 +100,7 @@ export function bundleGeometry(leaves = false, coarse = false) {
         side > 0,
       );
     }
-    grid(xs, [-1, 0, 1], (x, z) => [
+    grid(xs, coarse ? [-1, 1] : [-1, -0.5, 0, 0.5, 1], (x, z) => [
       x * 77.5,
       crown(x, z),
       z * 38.5,
@@ -109,8 +109,8 @@ export function bundleGeometry(leaves = false, coarse = false) {
       edgeLight(x),
     ]);
     grid(
-      [-1, 1],
-      [-1, 1],
+      xs,
+      coarse ? [-1, 1] : [-1, -0.5, 0, 0.5, 1],
       (x, z) => [x * 77.5, -5, z * 38.5, 3 + (x + 1) * 765, 3 + (z + 1) * 381, 0.68],
       true,
     );
@@ -162,8 +162,9 @@ export function finishPaper(material: T.MeshStandardMaterial, portrait: { value:
   material.vertexColors = true;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.portrait = portrait;
-    const vary = 'varying vec3 vCash; varying float vSeed; varying vec3 vCut;\n';
-    shader.vertexShader = vary + shader.vertexShader;
+    const vary =
+      'varying float occlusion; varying vec3 vCash; varying float vSeed; varying vec3 vCut;\n';
+    shader.vertexShader = 'attribute float covered;\n' + vary + shader.vertexShader;
     shader.fragmentShader =
       'uniform bool portrait;\n' +
       windowLight +
@@ -193,18 +194,22 @@ export function finishPaper(material: T.MeshStandardMaterial, portrait: { value:
         float side=1.-smoothstep(.2,.82,worldN.y);
         float key=.50+.99*sidelight;
         outgoingLight*=mix(vec3(.93,.86,.89),vec3(.16,.103,.084),side)*key;
-        float stripe=exp(-abs(beamPos-14.)*.048);
-        float edgeLight=exp(-abs(vCash.x+105.-vCash.y*.85)*.075);
-        float grazing=pow(max(0.,worldN.z-.4*worldN.x),4.);
+        float stripe=exp(-pow(abs(beamPos-23.)/46.,2.));
+        float edgeLight=exp(-pow(abs(vCash.x+105.-vCash.y*.85)/29.,2.));
+        // Scatter sidelight through the cut sheets without outlining the corners.
+        float fibre=fibres(vec2(vCut.y*2.84+vSeed,(vCut.z+vCut.x)*.057));
+        float grazing=pow(clamp(worldN.z-.46*worldN.x,0.,1.),2.3);
+        float scatter=.7+.76*fibre+.13*sin(vSeed);
         float backRow=smoothstep(15.,90.,-vCash.z);
         float edge=max(0.,1.-abs(vCut.x)/77.5);
-        outgoingLight+=diffuseColor.rgb*vec3(1.35,.52,.13)*side*
-          (.021+.18*stripe+backRow*(.042+3.05*stripe+.76*edgeLight)*grazing)*(1.1-.4*edge);
+        outgoingLight+=diffuseColor.rgb*vec3(1.16,.54,.213)*side*
+          (.055+.135*stripe+backRow*(.052+1.46*stripe+.44*edgeLight)*grazing)*(.99-.25*edge)*max(.17,scatter);
         outgoingLight+=vec3(.002,.16,.156)*max(-worldN.x,0.)*smoothstep(70.,205.,-vCash.x)*side;
         outgoingLight*=1.-.88*depthFall;
+        // Near the desk the paper receives less bounce from the room.
+        outgoingLight*=1.-side*(.53*exp(-max(0.,vCash.y)/10.)+.25*exp(-max(0.,vCash.y)/1.8));
         if(vMapUv.y>.5) outgoingLight*=vec3(.89,.75,.81);
-        float corner=exp(-max(0.,77.5-abs(vCut.x))*.48-max(0.,38.5-abs(vCut.z))*.46);
-        outgoingLight+=corner*stripe*vec3(2.1,.98,.13)*side;
+        outgoingLight*=1.-.18*smoothstep(4.25,5.,abs(vCut.y))*side;
         float crest=exp(-abs(vCash.x-84.+vCash.z*.21)*.017);
         outgoingLight+=diffuseColor.rgb*(1.-side)*vec3(1.34,.79,.39)*crest*backRow*(1.-depthFall);
         outgoingLight+=diffuseColor.rgb*(1.-side)*vec3(.48,.32,.13)*exp(-abs(vCash.x-.51*vCash.y+6.)*.034);
@@ -218,15 +223,19 @@ export function finishPaper(material: T.MeshStandardMaterial, portrait: { value:
       }else if(vMapUv.y<.499){
         // Vary gathers of cut sheets independently of the recurring 100-note seam.
         float along=abs(vCut.z)>38.1?vCut.x:vCut.z;
-        float layer=vCut.y+fibres(vec2(along*.018,vSeed))*.42;
+        float layer=vCut.y+fibres(vec2(along*.031,vSeed))*.76+.20*sin(along*.084+vSeed);
         float resolve=1.-smoothstep(.15,1.4,fwidth(layer));
-        float ridge=fibres(vec2(along*.017+vSeed,layer*1.38+vSeed));
-        float fine=fibres(vec2(along*.052,layer*4.8+vSeed));
+        float ridge=fibres(vec2(along*.026+vSeed,layer*2.12+vSeed));
+        float fine=fibres(vec2(along*.064,layer*7.9+vSeed));
         float separation=smoothstep(4.36,5.,abs(vCut.y));
         float tint=fibres(vec2(along*.024+vSeed,layer*.47));
         outgoingLight*=vec3(1.,.94+.33*tint,.91+.26*tint)
-        *(1.06+ridge*.58+fine*.35*resolve-.22*separation);
+        *(1.09+ridge*.95+fine*.77*resolve-.1*separation);
       }
+      float underFold=smoothstep(4.0,4.95,vCut.y);
+      // The upper surface is occluded. The exposed cuts still catch raking light.
+      if(vMapUv.y<.499) underFold*=mix(.11,.98,smoothstep(.16,.72,abs(inverseTransformDirection(normal,viewMatrix).y)));
+      outgoingLight*=1.-.95*occlusion*underFold;
       #include <opaque_fragment>`,
     );
     shader.vertexShader = shader.vertexShader.replace(
@@ -234,6 +243,7 @@ export function finishPaper(material: T.MeshStandardMaterial, portrait: { value:
       `#include <begin_vertex>
       #ifdef USE_INSTANCING
       vCut=position;
+      occlusion=covered;
       // Match each loose sheet to its wrapper even though they use different draw lists.
       float phase=dot(instanceMatrix[3].xz,vec2(2.78,3.04));
       vSeed=fract(sin(phase+1.7)*1743.23)*321.;
@@ -244,11 +254,13 @@ export function finishPaper(material: T.MeshStandardMaterial, portrait: { value:
       }else{
         float freeEnd=smoothstep(13.,77.,abs(position.x));
         float bend=sin(phase+position.x*.076+position.z*.056);
-        transformed.y+=freeEnd*(.15*bend+max(0.,position.y-5.)*.28*sin(phase+position.z*.032));
+        float feather=sin(vSeed+position.y*2.51+position.z*.08+position.x*.026);
+        transformed.y+=freeEnd*.37*sin(position.x*.096+position.z*.086+phase*.51);
+        transformed.y+=freeEnd*(.42*bend+max(0.,position.y-5.)*.28*sin(phase+position.z*.032));
         if(uv.y<.499){
           float t=position.y;
-          float jag=sin(2.76*t+vSeed+position.x*.027+position.z*.043)*smoothstep(0.,.56,5.-abs(t));
-          transformed.x+=sign(position.x)*smoothstep(76.,77.,abs(position.x))*.39*jag;
+          float jag=(feather+.45*sin(t*5.2+phase+position.x*.073))*smoothstep(0.,.56,5.-abs(t));
+          transformed.x+=sign(position.x)*smoothstep(76.,77.,abs(position.x))*.41*jag;
           transformed.z+=sign(position.z)*smoothstep(37.,38.,abs(position.z))*freeEnd*.36*jag;
           vMapUv.x=.095+.81*uv.x+.084*sin(phase*1.372);
           vMapUv.y+=sin(phase+position.y*.17)*.0019;

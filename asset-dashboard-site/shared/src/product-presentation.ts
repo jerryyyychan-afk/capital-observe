@@ -3,7 +3,7 @@ export const presentation = {
   "sourceHashes": {
     "src/App.tsx": "c44e46ee26e3a9a1c0d69008da55a4b93c51eea96082190722579673ced8fdde",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
-    "src/Vault.tsx": "2c16faa9f32f436bbc3049fdc075b6e7cc74e9059f4cbb01273f94cf7fe144c1",
+    "src/Vault.tsx": "0b5c406c72317416b0a619021b3e5f817f0a6be14c6e3ec7b4cd35e34f7c1a0e",
     "src/Blueprint.tsx": "2e14c9ff96bf3ee2d4a0f2ce3c5c59dc864852b1a027bc6a2be28d792eb8215c"
   },
   "components": {
@@ -884,7 +884,7 @@ export const presentation = {
       "attributes": [
         {
           "name": "aria-label",
-          "source": "\"等值百元纸币三维场景，拖动旋转，滚轮或双指缩放，双击复位\"",
+          "source": "\"等值百元纸币三维场景，拖动旋转，滚轮或双指缩放，双击复位，方向键旋转，加减键缩放，0 键复位\"",
           "dynamic": false
         }
       ]

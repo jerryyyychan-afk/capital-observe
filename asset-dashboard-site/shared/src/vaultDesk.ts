@@ -65,7 +65,7 @@ export function writingDesk(
   wood.wrapS = wood.wrapT = T.MirroredRepeatWrapping;
   wood.repeat.set(695, 869);
   wood.center.set(0.5, 0.5);
-  wood.rotation = -1.28;
+  wood.rotation = -0.45;
   const m = new T.MeshStandardMaterial({
     map: wood,
     roughness: 0.56,
@@ -95,15 +95,20 @@ export function writingDesk(
           `
   vec2 p=worldDesk.xz;
   if(portrait){
-    float woodGrain=clamp(diffuseColor.g*27.,.19,1.57);
-    float aqua=exp(-abs(p.x+237.-p.y*.486)*.12);
-    float gold=exp(-abs(p.x+136.-p.y*.285)*.188);
-    float sheen=smoothstep(30.,184.,p.y);
-    outgoingLight=outgoingLight*vec3(.11,.115,.10)+woodGrain*(vec3(.001,.004,.005)+
-      sheen*(vec3(.0,.54,.45)*aqua+vec3(2.8,1.35,.29)*gold));
-    float caustic=exp(-abs(p.y-.17*p.x-150.)*.27-abs(p.x+240.)*.04);
-    outgoingLight+=vec3(.0,1.36,1.14)*caustic;
-    outgoingLight+=woodGrain*vec3(.017,.011,.008)*exp(-abs(p.y-82.)*.025);
+    // The wood normal and roughness scatter reflected window light as the eye moves.
+    vec3 eye=normalize(cameraPosition-worldDesk);
+    vec3 nw=inverseTransformDirection(normal,viewMatrix);
+    vec3 ray=reflect(-eye,normalize(mix(vec3(0.,1.,0.),nw,.84)));
+    float grain=clamp(diffuseColor.g*32.,.2,1.4);
+    float spread=mix(.85,1.28,roughnessFactor);
+    vec2 gold=(ray.xy-vec2(-.253,.45))/vec2(.046,.115)/spread;
+    vec2 blue=(ray.xy-vec2(-.53,.324))/vec2(.115,.08)/spread;
+    float grazing=pow(1.-max(0.,eye.y),3.);
+    float reflectance=(.52+grazing)*(.15+.95*grain*grain)*smoothstep(.18,.65,-ray.z);
+    vec3 windows=vec3(.203,.102,.044)*exp(-dot(gold,gold))+
+      vec3(.002,.085,.081)*exp(-dot(blue,blue));
+    outgoingLight=outgoingLight*vec3(.17,.23,.25)+
+      reflectance*windows+vec3(.010,.015,.018)*grain;
   }else{
   float fall=1.-.46*smoothstep(360.,1580.,length(p));
   outgoingLight*=windowLight(worldDesk)*fall*(.76+.24*smoothstep(-480.,70.,p.x));

@@ -17,6 +17,7 @@ export function lens(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
   const uniforms = {
     colorMap: { value: target.texture },
     zMap: { value: target.depthTexture },
+    eyeToWorld: { value: new T.Matrix4() },
     range: { value: new T.Vector2(camera.near, camera.far) },
     pixel: { value: new T.Vector2() },
     focus: { value: 0 },
@@ -32,6 +33,7 @@ export function lens(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
     fragmentShader: `varying vec2 vUv;
     uniform sampler2D colorMap,zMap;
     uniform vec2 range,pixel;
+    uniform mat4 eyeToWorld;
     uniform float focus,aperture;
     uniform bool portrait;
     void main(){
@@ -50,15 +52,19 @@ export function lens(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
       }
       if(portrait){
         float air=smoothstep(.25,.72,1.-focus/distanceToEye);
-        float q=vUv.x+.35*(1.-vUv.y);
+        // Project the same distant window into the camera frustum in either frame.
+        vec3 d=normalize((eyeToWorld*vec4(vUv*2.-1.,0.,1.)).xyz);
+        vec3 r=vec3(d.x,.9703*d.y-.2419*d.z,.2419*d.y+.9703*d.z);
+        vec2 sky=vec2(.673,.5)+r.xy/vec2(1.40,.443)/max(.1,-r.z);
+        float q=sky.x+.35*(1.-sky.y);
         float beam=exp(-72.*abs(q-.955))+.42*exp(-38.*abs(q-.89));
-        vec2 dust=vUv*vec2(254.,84.);
+        vec2 dust=sky*vec2(254.,84.);
         vec2 cell=floor(dust);
         float noise=fract(sin(dot(cell,vec2(11.438,70.327)))*21373.5);
         beam*=1.+smoothstep(.46,1.,noise)*exp(-9.*length(fract(dust)-vec2(noise,fract(noise*4.3))))*1.2;
-        color+=vec3(1.,.44,.13)*pow(vUv.y,4.)*(.024+1.57*beam)*(.03+.97*air)*smoothstep(.64,.9,vUv.x);
-        color+=vec3(0.,.015,.013)*air;
-        vec2 bokeh=vUv*vec2(3.,1.);
+        color+=vec3(1.,.44,.13)*smoothstep(.48,1.24,sky.y)*(.012+.88*beam)*(.03+.97*air)*smoothstep(.64,.9,sky.x)*smoothstep(.45,.75,-r.z);
+        color+=vec3(0.,.012,.011)*air;
+        vec2 bokeh=sky*vec2(3.,1.);
         color+=air*(vec3(.21,.16,.053)*exp(-1300.*dot(bokeh-vec2(1.31,.87),bokeh-vec2(1.31,.87)))+
                     vec3(.001,.055,.04)*exp(-490.*dot(bokeh-vec2(1.05,.975),bokeh-vec2(1.05,.975))));
         color*=.46+.54*smoothstep(.2,.64,vUv.x);
@@ -74,6 +80,10 @@ export function lens(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
   return {
     draw(scene: T.Scene, dist: number, zoom: number, portrait = false) {
       const { width: w, height: h } = renderer.domElement;
+      camera.updateMatrixWorld();
+      uniforms.eyeToWorld.value
+        .extractRotation(camera.matrixWorld)
+        .multiply(camera.projectionMatrixInverse);
       uniforms.range.value.set(camera.near, camera.far);
       target.setSize(w, h);
       uniforms.pixel.value.set(1 / w, 1 / h);

@@ -147,7 +147,7 @@ function Stage({
   const max = Math.max(1, display.goal, ...display.parts.map((t) => t.amount));
   return (
     <div className="wv-stage">
-      {fallback && display.cover ? null : fallback ? (
+      {fallback ? (
         <div className="wv-flat">
           <p>等值体量 · 二维视图</p>
           {display.parts.map((t) => (
@@ -164,8 +164,8 @@ function Stage({
         <>
           <canvas
             ref={canvas}
-            aria-hidden={display.cover}
-            aria-label="等值百元纸币三维场景，拖动旋转，滚轮或双指缩放，双击复位"
+            tabIndex={0}
+            aria-label="等值百元纸币三维场景，拖动旋转，滚轮或双指缩放，双击复位，方向键旋转，加减键缩放，0 键复位"
           />
           {!ready && <span className="wv-wait">正在准备桌面…</span>}
         </>
@@ -233,19 +233,6 @@ export function Vault({
   const goal = (state.blueprint ?? defaultPlan).goal;
   const cover = !!overview && !full;
   const display = useMemo<Display>(() => {
-    if (cover && overview)
-      return {
-        cover: true,
-        parts: [{ id: 'all', name: '总资产', amount: overview.amount }],
-        focus: '',
-        natural: true,
-        props,
-        quality,
-        fixed: false,
-        single: false,
-        goal: 0,
-        lock: false,
-      };
     let parts: Part[] = [{ id: 'all', name: '全部', amount: value }];
     if (breakdown && group !== '全部') parts = group === '三大类' ? b.modules : b.parts;
     if (timeline) {
@@ -257,6 +244,8 @@ export function Vault({
         : b.modules;
     }
     return {
+      // The still life is a layout, independent of the dialog's presentation.
+      cover: !!overview && mode === modes[0] && arrange === '自然堆叠',
       parts,
       focus: parts.length > 1 ? focus : '',
       natural: arrange === '自然堆叠' && parts.length === 1,
@@ -268,8 +257,8 @@ export function Vault({
       lock: timeline || !!trial || !!goalOnly,
     };
   }, [
-    cover,
-    overview?.amount,
+    !!overview,
+    mode,
     value,
     arrange,
     props,
@@ -292,7 +281,14 @@ export function Vault({
     play(false);
     popup('');
     open(false);
-    if (overview) engine.current?.reset();
+    if (overview) {
+      // The dashboard always refers to the latest unfiltered total.
+      setMode(modes[0]);
+      setDate('');
+      select('');
+      setScope(scopes[0]);
+      layout('自然堆叠');
+    }
   }
   const active = display.parts.find((t) => t.id === display.focus);
   const metrics = physical(active?.amount ?? value);

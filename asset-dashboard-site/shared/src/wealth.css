@@ -796,8 +796,21 @@
   border: 1px solid #bdf2ff32;
   background: linear-gradient(110deg, #03181a, #092021 44%, #281611);
 }
-.wv-cover .wv-stage {
+.wv-cover .wv-stage::after,
+.wv-cover .wv-wait {
   pointer-events: none;
+}
+.wv-cover .wv-flat {
+  display: none;
+}
+.wv-stage canvas:focus-visible {
+  outline: 2px solid var(--frost);
+  outline-offset: -3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .wv-cover .wv-caption {
+    pointer-events: none;
+  }
 }
 .wv-cover .wv-stage::after {
   content: '';
