@@ -56,7 +56,11 @@ export function windowShadows(material: T.MeshStandardMaterial) {
     );
   };
 }
-export function writingDesk(scene: T.Scene, tex: (c: HTMLCanvasElement) => T.Texture) {
+export function writingDesk(
+  scene: T.Scene,
+  tex: (c: HTMLCanvasElement) => T.Texture,
+  portrait: { value: boolean },
+) {
   const wood = tex(charcoal());
   wood.wrapS = wood.wrapT = T.MirroredRepeatWrapping;
   wood.repeat.set(695, 869);
@@ -69,6 +73,7 @@ export function writingDesk(scene: T.Scene, tex: (c: HTMLCanvasElement) => T.Tex
     bumpScale: 1.35,
   });
   m.onBeforeCompile = (s) => {
+    s.uniforms.portrait = portrait;
     s.vertexShader =
       'varying vec3 worldDesk;\n' +
       s.vertexShader.replace(
@@ -76,7 +81,7 @@ export function writingDesk(scene: T.Scene, tex: (c: HTMLCanvasElement) => T.Tex
         '#include <begin_vertex>\nworldDesk=(modelMatrix*vec4(position,1.)).xyz;',
       );
     s.fragmentShader =
-      'varying vec3 worldDesk;\n' +
+      'uniform bool portrait; varying vec3 worldDesk;\n' +
       windowLight +
       '\n' +
       s.fragmentShader
@@ -89,12 +94,24 @@ export function writingDesk(scene: T.Scene, tex: (c: HTMLCanvasElement) => T.Tex
           '#include <opaque_fragment>',
           `
   vec2 p=worldDesk.xz;
+  if(portrait){
+    float woodGrain=clamp(diffuseColor.g*27.,.19,1.57);
+    float aqua=exp(-abs(p.x+237.-p.y*.486)*.12);
+    float gold=exp(-abs(p.x+136.-p.y*.285)*.188);
+    float sheen=smoothstep(30.,184.,p.y);
+    outgoingLight=outgoingLight*vec3(.11,.115,.10)+woodGrain*(vec3(.001,.004,.005)+
+      sheen*(vec3(.0,.54,.45)*aqua+vec3(2.8,1.35,.29)*gold));
+    float caustic=exp(-abs(p.y-.17*p.x-150.)*.27-abs(p.x+240.)*.04);
+    outgoingLight+=vec3(.0,1.36,1.14)*caustic;
+    outgoingLight+=woodGrain*vec3(.017,.011,.008)*exp(-abs(p.y-82.)*.025);
+  }else{
   float fall=1.-.46*smoothstep(360.,1580.,length(p));
   outgoingLight*=windowLight(worldDesk)*fall*(.76+.24*smoothstep(-480.,70.,p.x));
 
   float streak=exp(-abs(p.x+325.)*.006)*smoothstep(20.,300.,p.y);
   outgoingLight+=streak*diffuseColor.rgb*.53;
   outgoingLight*=.73+clamp(diffuseColor.g*8.,.05,.48);
+  }
   #include <opaque_fragment>`,
         );
   };

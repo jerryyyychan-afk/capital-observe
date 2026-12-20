@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUNDLE, deskShare, DESK, naturalPiles, groupPiles } from '../src/vaultLayout.ts';
+import {
+  BUNDLE,
+  deskShare,
+  DESK,
+  coverPiles,
+  naturalPiles,
+  groupPiles,
+} from '../src/vaultLayout.ts';
 import { bundleGeometry } from '../src/vaultPaper.ts';
 
 test('desk coverage counts only occupied positions and stops increasing after the first layer', () => {
@@ -31,8 +38,8 @@ test('cut edges, raised wrapper and top leaves share a bounded atlas and fit the
   }
 });
 
-test('both distributions preserve every cent, height and existing pile when adding one bundle', () => {
-  for (const distribute of [naturalPiles, groupPiles]) {
+test('all distributions preserve every cent, height and existing pile when adding one bundle', () => {
+  for (const distribute of [naturalPiles, groupPiles, coverPiles]) {
     for (const n of [0, 1, 35, 98, 112, 235, 401, 2000, 15000]) {
       const sum = n * BUNDLE + 456711;
       const a = distribute(sum),
@@ -52,7 +59,7 @@ test('both distributions preserve every cent, height and existing pile when addi
   }
 });
 test('all natural piles have clearance including small per-bundle offsets and rotations', () => {
-  for (const arrange of [naturalPiles, groupPiles]) {
+  for (const arrange of [naturalPiles, groupPiles, coverPiles]) {
     const piles = arrange(510 * BUNDLE);
     for (const [i, a] of piles.entries())
       for (const b of piles.slice(0, i)) {

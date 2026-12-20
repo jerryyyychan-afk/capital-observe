@@ -158,12 +158,14 @@ export function bundleGeometry(leaves = false, coarse = false) {
 }
 
 // Vary the fold registration without instantiating a material per strap.
-export function finishPaper(material: T.MeshStandardMaterial) {
+export function finishPaper(material: T.MeshStandardMaterial, portrait: { value: boolean }) {
   material.vertexColors = true;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.portrait = portrait;
     const vary = 'varying vec3 vCash; varying float vSeed; varying vec3 vCut;\n';
     shader.vertexShader = vary + shader.vertexShader;
     shader.fragmentShader =
+      'uniform bool portrait;\n' +
       windowLight +
       vary +
       `
@@ -183,7 +185,30 @@ export function finishPaper(material: T.MeshStandardMaterial) {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
-      outgoingLight*=min(1.21,windowLight(vCash));
+      if(portrait){
+        vec3 worldN=inverseTransformDirection(normal,viewMatrix);
+        float beamPos=vCash.x-.73*vCash.y+.16*vCash.z;
+        float sidelight=exp(-pow(abs(beamPos+1.)/52.,2.));
+        float depthFall=smoothstep(110.,510.,-vCash.z);
+        float side=1.-smoothstep(.2,.82,worldN.y);
+        float key=.50+.99*sidelight;
+        outgoingLight*=mix(vec3(.93,.86,.89),vec3(.16,.103,.084),side)*key;
+        float stripe=exp(-abs(beamPos-14.)*.048);
+        float edgeLight=exp(-abs(vCash.x+105.-vCash.y*.85)*.075);
+        float grazing=pow(max(0.,worldN.z-.4*worldN.x),4.);
+        float backRow=smoothstep(15.,90.,-vCash.z);
+        float edge=max(0.,1.-abs(vCut.x)/77.5);
+        outgoingLight+=diffuseColor.rgb*vec3(1.35,.52,.13)*side*
+          (.021+.18*stripe+backRow*(.042+3.05*stripe+.76*edgeLight)*grazing)*(1.1-.4*edge);
+        outgoingLight+=vec3(.002,.16,.156)*max(-worldN.x,0.)*smoothstep(70.,205.,-vCash.x)*side;
+        outgoingLight*=1.-.88*depthFall;
+        if(vMapUv.y>.5) outgoingLight*=vec3(.89,.75,.81);
+        float corner=exp(-max(0.,77.5-abs(vCut.x))*.48-max(0.,38.5-abs(vCut.z))*.46);
+        outgoingLight+=corner*stripe*vec3(2.1,.98,.13)*side;
+        float crest=exp(-abs(vCash.x-84.+vCash.z*.21)*.017);
+        outgoingLight+=diffuseColor.rgb*(1.-side)*vec3(1.34,.79,.39)*crest*backRow*(1.-depthFall);
+        outgoingLight+=diffuseColor.rgb*(1.-side)*vec3(.48,.32,.13)*exp(-abs(vCash.x-.51*vCash.y+6.)*.034);
+      }else outgoingLight*=min(1.21,windowLight(vCash));
       if(vMapUv.y<.3){
         vec2 band=vMapUv*vec2(94.,92.);
         float crease=fibres(band*vec2(.15,1.3)+vSeed);

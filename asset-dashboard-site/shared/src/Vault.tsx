@@ -394,16 +394,17 @@ export function Vault({
       {cover && overview ? (
         <>
           <div className="wv-caption">
-            <div className="label">
-              总资产 <span className="tag">CNY</span>
-            </div>
+            <div className="label">总资产</div>
             <RollingTotal amount={overview.amount} />
             {overview.comparison}
           </div>
-          <button className="wv-enter" onClick={() => open(true)} aria-label="打开私人金库">
-            <Box size={18} strokeWidth={1.5} />
-            私人金库
-            <Maximize2 size={15} />
+          <button
+            className="wv-enter"
+            title="打开私人金库"
+            onClick={() => open(true)}
+            aria-label="打开私人金库"
+          >
+            <Maximize2 size={18} strokeWidth={1.55} />
           </button>
         </>
       ) : (

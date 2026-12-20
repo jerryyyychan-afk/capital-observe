@@ -61,7 +61,9 @@ export function paper() {
       );
   }
   rosette(1190, 350, 328, 17);
-  rosette(320, 556, 274, 12);
+  for (let k = 0; k < 5; k++) rosette(324, 552, 267 - k * 49, 12 - k);
+  rosette(119, 620, 88, 7);
+  rosette(511, 640, 88, 9);
   rosette(598, 319, 153, 21);
   // An etched mountain landscape, moon and concentric contour lines.
   g.fillStyle = '#fff0cc';
@@ -105,7 +107,7 @@ export function paper() {
     g.fillText(s, x, y);
   };
   print('100', 82, 254, 244, '#fff0db');
-  print('100', 77, 247, 244, '#aa1734');
+  print('100', 77, 247, 244, '#89162d');
   for (let i = 0; i < 52; i++) {
     const x = 875 + rand() * 573,
       y = 606 + Math.sin(x / 64) * 44 + rand() * 78,

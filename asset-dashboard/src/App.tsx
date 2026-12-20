@@ -181,6 +181,16 @@ function Dashboard() {
       setBusy(false);
     }
   };
+  const versions = (
+    <div className="wv-choices" role="group" aria-label="界面版本">
+      <button aria-pressed={!v3} onClick={() => version(false)}>
+        V1
+      </button>
+      <button aria-pressed={v3} title="财富具象化" onClick={() => version(true)}>
+        V3 测试
+      </button>
+    </div>
+  );
   const latest = state?.snapshots.at(-1);
   const prev = state?.snapshots.at(-2);
   const openImport = () => {
@@ -244,6 +254,7 @@ function Dashboard() {
             </button>
           ))}
         </nav>
+        {v3 && page === '总览' && <div className="wv-side-version">{versions}</div>}
         <div className="terminal-status">
           <span className="status-dot" /> {hosted ? '私有工作区' : '本地工作区'}{' '}
           <span className="currency-tag">CNY</span>
@@ -263,14 +274,11 @@ function Dashboard() {
               </p>
             </div>
             <div className="wv-actions">
-              <div className="wv-choices" role="group" aria-label="界面版本">
-                <button aria-pressed={!v3} onClick={() => version(false)}>
-                  V1
-                </button>
-                <button aria-pressed={v3} title="财富具象化" onClick={() => version(true)}>
-                  V3 测试
-                </button>
-              </div>
+              {v3 && page === '总览' ? (
+                <div className="wv-heading-version">{versions}</div>
+              ) : (
+                versions
+              )}
               {(v3 || hidden) && (
                 <button aria-label={hidden ? '显示金额' : '隐藏金额'} onClick={() => hide(!hidden)}>
                   {hidden ? <Eye size={17} /> : <EyeOff size={17} />}
@@ -455,15 +463,76 @@ function Overview({
             {delta >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />} {signed(delta)}{' '}
             <b>({total(prev!) ? pct(delta / total(prev!)) : '—'})</b>
           </span>
-          <span>较 {prev!.date}</span>
+          <span title={prev!.date}>较{v3 ? '上期' : ' ' + prev!.date}</span>
         </>
       ) : (
         <span>首期记录，等待下一次更新</span>
       )}
     </div>
   );
+  const orbit = (
+    <DataHint
+      className="orbit-hint"
+      label="资产分布"
+      rows={(Object.keys(groups) as Group[]).map(
+        (g) =>
+          [
+            groups[g].name,
+            '¥' + yuan(a.sums[g]) + ' · ' + pct(a.sums[g] / Math.max(t, 1)),
+          ] as DetailRow,
+      )}
+      note={budget ? '资本预算口径 · 预留资金按部署目标归类' : '实际持有口径 · 按本期资产余额计算'}
+    >
+      <AllocationOrbit sums={a.sums} totalValue={t} />
+    </DataHint>
+  );
+  const stats = (
+    <div className="summary-stats">
+      <Metric
+        title="本月资产变化"
+        value={month ? signed(month.delta) : '—'}
+        note={month ? `基准 ${month.date}` : '缺少期初记录'}
+      />
+      <Metric
+        title="年初至今变化"
+        value={year ? signed(year.delta) : '—'}
+        note={year ? `基准 ${year.date}` : '缺少年初基准'}
+      />
+      <Metric
+        title="估算投资损益"
+        value={att?.pnl != null ? signed(att.pnl) : '待补齐'}
+        note={att?.complete ? '较上期 · 已确认现金流' : '需确认区间现金流完整'}
+      />
+    </div>
+  );
+  const observations = (
+    <section>
+      <Section title="本期观察" />
+      <div className="insights">
+        <Insight
+          n="配置"
+          title={`进取资产${a.sums.GROWTH < a.targets.GROWTH ? '低于' : '高于'}目标 ${Math.abs(((a.sums.GROWTH - a.targets.GROWTH) / Math.max(t, 1)) * 100).toFixed(2)} 个百分点`}
+          text={`与目标金额相差 ${wan(Math.abs(a.sums.GROWTH - a.targets.GROWTH))} 万元。当前展示${budget ? '资本预算' : '实际持有'}口径。`}
+        />
+        <Insight
+          n="敏感度"
+          title={`组合每波动 1%，约为 ¥${yuan(t * 0.01, 0)}`}
+          text="按当前总资产测算，非波动预测。"
+        />
+        <Insight
+          n="归因"
+          title={att?.complete ? '本期现金流已核对' : '资产变化尚不能解释为投资收益'}
+          text={
+            att?.complete
+              ? `收入 ${wan(att.income)} 万，支出 ${wan(att.expense)} 万。估算损益 ${wan(att.pnl!)} 万。`
+              : '在资产记录中补充现金流，并确认区间完整后，可查看收益归因。'
+          }
+        />
+      </div>
+    </section>
+  );
   return (
-    <div className="overview">
+    <div className={v3 ? 'overview wv-overview' : 'overview'}>
       <section className={v3 ? 'summary wv-summary' : 'summary'}>
         {v3 ? (
           <Vault state={state} overview={{ amount: t, comparison }} />
@@ -480,23 +549,7 @@ function Overview({
             {comparison}
           </div>
         )}
-        <div className="summary-stats">
-          <Metric
-            title="本月资产变化"
-            value={month ? signed(month.delta) : '—'}
-            note={month ? `基准 ${month.date}` : '缺少期初记录'}
-          />
-          <Metric
-            title="年初至今变化"
-            value={year ? signed(year.delta) : '—'}
-            note={year ? `基准 ${year.date}` : '缺少年初基准'}
-          />
-          <Metric
-            title="估算投资损益"
-            value={att?.pnl != null ? signed(att.pnl) : '待补齐'}
-            note={att?.complete ? '较上期 · 已确认现金流' : '需确认区间现金流完整'}
-          />
-        </div>
+        {!v3 && stats}
       </section>
       <div className="analysis-grid">
         <section className="chart-section main-analysis">
@@ -523,18 +576,23 @@ function Overview({
               <AreaChart data={data} margin={{ top: 15, right: 20, bottom: 0, left: 0 }}>
                 <defs>
                   <linearGradient id="wealth-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#9cf5db" stopOpacity={0.22} />
-                    <stop offset="70%" stopColor="#62b7df" stopOpacity={0.04} />
+                    <stop offset="0%" stopColor={v3 ? '#84eebb' : '#9cf5db'} stopOpacity={0.22} />
+                    <stop
+                      offset="70%"
+                      stopColor={v3 ? '#37bca5' : '#62b7df'}
+                      stopOpacity={v3 ? 0.095 : 0.04}
+                    />
                     <stop offset="100%" stopColor="#62b7df" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="wealth-stroke" x1="0" y1="1" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#86a5ff" />
-                    <stop offset="48%" stopColor="#79d9ec" />
-                    <stop offset="100%" stopColor="#d5f6a1" />
+                    <stop offset="0%" stopColor={v3 ? '#72eceb' : '#86a5ff'} />
+                    <stop offset="48%" stopColor={v3 ? '#92efd9' : '#79d9ec'} />
+                    <stop offset="100%" stopColor={v3 ? '#c3ffc9' : '#d5f6a1'} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} stroke="#292b30" strokeDasharray="3 5" />
                 <XAxis
+                  hide={v3}
                   dataKey="time"
                   type="number"
                   domain={['dataMin', 'dataMax']}
@@ -546,6 +604,7 @@ function Overview({
                   dy={10}
                 />
                 <YAxis
+                  tickCount={v3 ? 7 : 5}
                   domain={['auto', 'auto']}
                   axisLine={false}
                   tickLine={false}
@@ -596,7 +655,9 @@ function Overview({
           <section className="allocation-instrument">
             <Section
               title="配置与目标"
-              subtitle={`现金目标取 ${pct(policy.cash)} 与 ${wan(policy.cap)} 万元的较小值`}
+              subtitle={
+                v3 ? undefined : `现金目标取 ${pct(policy.cash)} 与 ${wan(policy.cap)} 万元的较小值`
+              }
             >
               <Toggle budget={budget} setBudget={setBudget} />
             </Section>
@@ -605,54 +666,48 @@ function Overview({
                 预留超过来源余额，预算暂显示实际持有。请调整预留。
               </div>
             )}
-            <DataHint
-              className="orbit-hint"
-              label="资产分布"
-              rows={(Object.keys(groups) as Group[]).map(
-                (g) =>
-                  [
-                    groups[g].name,
-                    '¥' + yuan(a.sums[g]) + ' · ' + pct(a.sums[g] / Math.max(t, 1)),
-                  ] as DetailRow,
-              )}
-              note={
-                budget
-                  ? '资本预算口径 · 预留资金按部署目标归类'
-                  : '实际持有口径 · 按本期资产余额计算'
-              }
-            >
-              <AllocationOrbit sums={a.sums} totalValue={t} />
-            </DataHint>
-            <AllocationBars state={state} snapshot={latest} budget={budget} />
+            {v3 ? (
+              <div className="wv-split">
+                {orbit}
+                <div className="wv-key">
+                  {(Object.keys(groups) as Group[]).map((g) => (
+                    <div key={g}>
+                      <i style={{ background: groups[g].color }} />
+                      <span>
+                        {groups[g].name}
+                        {g !== 'CASH' && '收益'}
+                      </span>
+                      <span>{pct(a.sums[g] / Math.max(t, 1))}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              orbit
+            )}
+            {v3 ? (
+              <details className="wv-targets">
+                <summary>目标与差额</summary>
+                <p>
+                  现金目标取 {pct(policy.cash)} 与 {wan(policy.cap)} 万元的较小值
+                </p>
+                <AllocationBars state={state} snapshot={latest} budget={budget} />
+              </details>
+            ) : (
+              <AllocationBars state={state} snapshot={latest} budget={budget} />
+            )}
             <div className="quiet-note">现金上限释放的目标比例分配给进取资产。</div>
           </section>
-          <section>
-            <Section title="本期观察" />
-            <div className="insights">
-              <Insight
-                n="配置"
-                title={`进取资产${a.sums.GROWTH < a.targets.GROWTH ? '低于' : '高于'}目标 ${Math.abs(((a.sums.GROWTH - a.targets.GROWTH) / Math.max(t, 1)) * 100).toFixed(2)} 个百分点`}
-                text={`与目标金额相差 ${wan(Math.abs(a.sums.GROWTH - a.targets.GROWTH))} 万元。当前展示${budget ? '资本预算' : '实际持有'}口径。`}
-              />
-              <Insight
-                n="敏感度"
-                title={`组合每波动 1%，约为 ¥${yuan(t * 0.01, 0)}`}
-                text="按当前总资产测算，非波动预测。"
-              />
-              <Insight
-                n="归因"
-                title={att?.complete ? '本期现金流已核对' : '资产变化尚不能解释为投资收益'}
-                text={
-                  att?.complete
-                    ? `收入 ${wan(att.income)} 万，支出 ${wan(att.expense)} 万。估算损益 ${wan(att.pnl!)} 万。`
-                    : '在资产记录中补充现金流，并确认区间完整后，可查看收益归因。'
-                }
-              />
-            </div>
-          </section>
+          {!v3 && observations}
         </div>
       </div>
 
+      {v3 && (
+        <>
+          {stats}
+          <div className="wv-notes">{observations}</div>
+        </>
+      )}
       <section className="holdings-section">
         <Section
           title="资产明细"

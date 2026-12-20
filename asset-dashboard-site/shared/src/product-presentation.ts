@@ -1,9 +1,9 @@
 // Generated from actual frontend source; run scripts/generate-product-presentation.mjs.
 export const presentation = {
   "sourceHashes": {
-    "src/App.tsx": "d96fc742f14591e3649a20e8006e29355c934044f9597437abffc29df1e8fc3d",
+    "src/App.tsx": "c44e46ee26e3a9a1c0d69008da55a4b93c51eea96082190722579673ced8fdde",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
-    "src/Vault.tsx": "1c7675d41699cbcad65f94e2714ed15d6c310922824a7a534b7ea04b57852b9c",
+    "src/Vault.tsx": "2c16faa9f32f436bbc3049fdc075b6e7cc74e9059f4cbb01273f94cf7fe144c1",
     "src/Blueprint.tsx": "2e14c9ff96bf3ee2d4a0f2ce3c5c59dc864852b1a027bc6a2be28d792eb8215c"
   },
   "components": {
@@ -21,20 +21,15 @@ export const presentation = {
     },
     "Dashboard": {
       "text": [
-        "资本观察",
-        "CNY",
         "V1",
         "V3 测试",
+        "资本观察",
+        "CNY",
         "录入资产",
         "已隐藏金额和资产视图",
         "正在读取资产数据…"
       ],
       "attributes": [
-        {
-          "name": "aria-label",
-          "source": "{name as string}",
-          "dynamic": true
-        },
         {
           "name": "aria-label",
           "source": "\"界面版本\"",
@@ -44,6 +39,11 @@ export const presentation = {
           "name": "title",
           "source": "\"财富具象化\"",
           "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "{name as string}",
+          "dynamic": true
         },
         {
           "name": "aria-label",
@@ -89,6 +89,10 @@ export const presentation = {
         "单位：万元",
         "不定期快照 · 连线不代表期间实际走势",
         "预留超过来源余额，预算暂显示实际持有。请调整预留。",
+        "目标与差额",
+        "现金目标取",
+        "与",
+        "万元的较小值",
         "现金上限释放的目标比例分配给进取资产。",
         "资产",
         "分组",
@@ -97,6 +101,21 @@ export const presentation = {
         "组合占比"
       ],
       "attributes": [
+        {
+          "name": "title",
+          "source": "{prev!.date}",
+          "dynamic": true
+        },
+        {
+          "name": "label",
+          "source": "\"资产分布\"",
+          "dynamic": false
+        },
+        {
+          "name": "note",
+          "source": "{budget ? '资本预算口径 · 预留资金按部署目标归类' : '实际持有口径 · 按本期资产余额计算'}",
+          "dynamic": true
+        },
         {
           "name": "title",
           "source": "\"本月资产变化\"",
@@ -129,36 +148,6 @@ export const presentation = {
         },
         {
           "name": "title",
-          "source": "\"总资产趋势\"",
-          "dynamic": false
-        },
-        {
-          "name": "subtitle",
-          "source": "\"万元\"",
-          "dynamic": false
-        },
-        {
-          "name": "title",
-          "source": "\"配置与目标\"",
-          "dynamic": false
-        },
-        {
-          "name": "subtitle",
-          "source": "{`现金目标取 ${pct(policy.cash)} 与 ${wan(policy.cap)} 万元的较小值`}",
-          "dynamic": true
-        },
-        {
-          "name": "label",
-          "source": "\"资产分布\"",
-          "dynamic": false
-        },
-        {
-          "name": "note",
-          "source": "{\n                budget\n                  ? '资本预算口径 · 预留资金按部署目标归类'\n                  : '实际持有口径 · 按本期资产余额计算'\n              }",
-          "dynamic": true
-        },
-        {
-          "name": "title",
           "source": "\"本期观察\"",
           "dynamic": false
         },
@@ -175,6 +164,26 @@ export const presentation = {
         {
           "name": "title",
           "source": "{att?.complete ? '本期现金流已核对' : '资产变化尚不能解释为投资收益'}",
+          "dynamic": true
+        },
+        {
+          "name": "title",
+          "source": "\"总资产趋势\"",
+          "dynamic": false
+        },
+        {
+          "name": "subtitle",
+          "source": "\"万元\"",
+          "dynamic": false
+        },
+        {
+          "name": "title",
+          "source": "\"配置与目标\"",
+          "dynamic": false
+        },
+        {
+          "name": "subtitle",
+          "source": "{\n                v3 ? undefined : `现金目标取 ${pct(policy.cash)} 与 ${wan(policy.cap)} 万元的较小值`\n              }",
           "dynamic": true
         },
         {
@@ -893,8 +902,6 @@ export const presentation = {
         "cm 桌面折算，纸叠占地",
         "%（不计间隙）",
         "总资产",
-        "CNY",
-        "私人金库",
         "私人金库",
         "约",
         "叠 ·",
@@ -926,6 +933,11 @@ export const presentation = {
         {
           "name": "aria-label",
           "source": "\"私人金库\"",
+          "dynamic": false
+        },
+        {
+          "name": "title",
+          "source": "\"打开私人金库\"",
           "dynamic": false
         },
         {

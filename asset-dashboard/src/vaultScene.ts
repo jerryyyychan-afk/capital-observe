@@ -2,7 +2,7 @@ import { lens } from './vaultLens';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { paper, studio, ruler, seed } from './vaultArt';
-import { naturalPiles, groupPiles, layout, pile, type Display } from './vaultLayout';
+import { coverPiles, naturalPiles, groupPiles, layout, pile, type Display } from './vaultLayout';
 
 import { bundleGeometry, finishPaper } from './vaultPaper';
 import { writingDesk, windowShadows } from './vaultDesk';
@@ -94,7 +94,8 @@ export function mount(
     parent.add(o);
     return o;
   }
-  const desk = writingDesk(scene, tex);
+  const portrait = { value: false };
+  const desk = writingDesk(scene, tex, portrait);
   const env = tex(studio());
   env.mapping = T.EquirectangularReflectionMapping;
   scene.environment = env;
@@ -117,7 +118,8 @@ export function mount(
     far: 3500,
   });
   shadow.camera.updateProjectionMatrix();
-  scene.add(sun, new T.HemisphereLight(0xe2ebff, 0xaab4bf, 0.6));
+  const ambient = new T.HemisphereLight(0xe2ebff, 0xaab4bf, 0.6);
+  scene.add(sun, ambient);
   const fill = new T.DirectionalLight(0xdce9ff, 0.28);
   fill.position.set(360, 390, 650);
   scene.add(fill);
@@ -274,7 +276,7 @@ export function mount(
   note.map = bank;
   note.bumpMap = bank;
   note.bumpScale = 0.145;
-  finishPaper(note);
+  finishPaper(note, portrait);
   windowShadows(note);
   [ceramic, coffee, back, metal].forEach(windowShadows);
   const geo = bundleGeometry(),
@@ -345,12 +347,10 @@ export function mount(
   const drops = new Map<number, { delay: number; distance: number; tilt: number }>();
   let arrival = 0;
   if (initial.cover && welcome && !reduced.matches) {
-    const slots = naturalPiles(initial.parts[0].amount);
-    const maxHeight = Math.max(...slots.map((s) => s.height));
+    const slots = coverPiles(initial.parts[0].amount);
+
     const eligible = slots.flatMap((p, i) =>
-      p.height >= 10 && p.height % 10 === 0 && (maxHeight <= 20 || p.height < maxHeight * 0.82)
-        ? [i]
-        : [],
+      i < 6 && p.height >= 10 && p.height % 10 === 0 ? [i] : [],
     );
     const count = Math.min(eligible.length, 3 + Math.floor(Math.random() * 3));
     for (let j = 0; j < count; j++) {
@@ -358,11 +358,11 @@ export function mount(
       drops.set(slot, {
         delay: j * 165,
         distance: Math.max(
-          280,
-          (canvas.clientWidth <= 540 ? 680 : 490) +
-            0.37 * slots[slot].z -
+          100,
+          (canvas.clientWidth <= 650 ? 382 : 197) +
+            0.15 * slots[slot].z -
             slots[slot].height +
-            Math.random() * 55,
+            Math.random() * 36,
         ),
         tilt: (Math.random() - 0.5) * 0.31,
       });
@@ -394,17 +394,35 @@ export function mount(
     }
     const changed = next.focus !== config.focus || rearrange;
     if (changed) dzoom = 1;
+    if (!!next.cover !== portrait.value) {
+      const hero = !!next.cover;
+      portrait.value = hero;
+      scene.environmentIntensity = hero ? 0.22 : 0.38;
+      ambient.intensity = hero ? 0.26 : 0.6;
+      sun.color.set(hero ? 0xffdbb0 : 0xf1f6ff);
+      sun.intensity = hero ? 3.7 : 2.05;
+      if (hero) sun.position.set(1670, 1230, 180);
+      else sun.position.set(-1456, 1300, -312);
+      rim.color.set(hero ? 0x38ffee : 0xcadff1);
+      rim.intensity = hero ? 0.42 : 0.78;
+      if (hero) rim.position.set(-810, 140, -400);
+      else rim.position.set(330, 270, -850);
+      fill.intensity = hero ? 0.125 : 0.28;
+      dist = 0;
+    }
     config = next;
     if (reconfigure) quality(false);
     plan = layout(next);
 
     column.visible = next.single && next.props !== false;
-    props.visible = !next.single && next.parts.length === 1 && next.props !== false;
+    props.visible = !next.cover && !next.single && next.parts.length === 1 && next.props !== false;
     if (!next.cover) cup.position.set(865, 0, -786);
     phone.position.set(next.natural ? 4 : 66, 0, next.natural ? 388 : 342);
     if (next.natural && !next.single && next.parts.length === 1) {
       plan.height = Math.max(
-        ...naturalPiles(Math.max(next.parts[0].amount, next.goal)).map((p) => p.height),
+        ...(next.cover ? coverPiles : naturalPiles)(Math.max(next.parts[0].amount, next.goal)).map(
+          (p) => p.height,
+        ),
       );
     }
     const mh = Math.max(2200, Math.ceil(plan.height / 500) * 500 + 100);
@@ -463,11 +481,20 @@ export function mount(
       const natural = config.natural && live.length === 1 && !config.single;
       const capacity = t.cols * t.rows;
       const piles = natural
-        ? naturalPiles(t.amount)
+        ? (config.cover ? coverPiles : naturalPiles)(t.amount)
         : live.length > 1
           ? groupPiles(t.amount)
           : undefined;
-      const targets = natural ? naturalPiles(t.target) : undefined;
+      const targets = natural && !config.cover ? naturalPiles(t.target) : undefined;
+      const support =
+        config.cover && piles && piles[9].height <= 30 && piles[0].height <= 45
+          ? piles[9].height
+          : 0;
+      const overhang = 62;
+      if (support && piles) {
+        piles[9].x = -Math.sin(piles[0].yaw) * overhang;
+        piles[9].z = piles[0].z - Math.cos(piles[0].yaw) * overhang;
+      }
       for (let i = 0; i < (piles?.length ?? capacity); i++) {
         const slot = piles?.[i];
         const x = slot ? t.x + slot.x : t.x + ((i % t.cols) - (t.cols - 1) / 2) * 159,
@@ -490,7 +517,18 @@ export function mount(
         for (let y = 0; y < h && idx < cash.instanceMatrix.count; y += 10) {
           const thick = Math.min(10, h - y);
           temp.position.set(x + (rnd() - 0.5) * 1.75, y + thick / 2, z + (rnd() - 0.5) * 1.6);
-          temp.rotation.set(0, angle + (rnd() - 0.5) * 0.021, 0);
+          temp.rotation.set(0, angle + (rnd() - 0.5) * 0.021, 0, 'YXZ');
+          // Rest the front bundle across the low support behind it, pivoting around
+          // the near edge. Tall balances retain flat stacks for stability.
+          if (support && i === 0) {
+            const tilt = Math.atan(support / overhang);
+            const localY = y + thick / 2;
+            const forward = 38.5 * (1 - Math.cos(tilt)) + localY * Math.sin(tilt);
+            temp.rotation.x = tilt;
+            temp.position.y = localY * Math.cos(tilt) + 38.5 * Math.sin(tilt);
+            temp.position.x += Math.sin(angle) * forward;
+            temp.position.z += Math.cos(angle) * forward;
+          }
           const fall = y + 10 >= h ? drops.get(i) : undefined;
           if (fall) {
             const phase = T.MathUtils.clamp((elapsed - fall.delay) / 744, 0, 1);
@@ -614,29 +652,27 @@ export function mount(
           ((w * 0.93 + d * 0.54) * (tabletop ? 1.07 : 0.965)) / aspect,
           (d * 0.52 + w * 0.3 + Math.max(100, height) * 0.87) * 1.72,
         );
-    const coverNarrow = canvas.clientWidth <= 540;
-    if (config.cover) cup.position.set(coverNarrow ? 824 : 784, 0, coverNarrow ? -607 : -375);
-    const coverSpan = Math.max(
-      coverNarrow ? 934 : 766,
-      referenceHeight * 1.08 + (coverNarrow ? 514 : 363),
-      (coverNarrow ? 620 : 1050) / aspect,
-    );
+    const coverNarrow = canvas.clientWidth <= 650;
+    const extraHeight = Math.max(0, referenceHeight - 150);
+    const coverSpan = Math.max(215 + extraHeight * 1.52, (coverNarrow ? 365 : 630) / aspect);
     const fit = config.cover
       ? coverSpan / (2 * Math.tan((cam.fov * rad) / 2))
       : config.single
         ? Math.max(metric * 3.25, 4600 / aspect)
         : span / (2 * Math.tan((cam.fov * rad) / 2));
-    const y = config.single
-      ? metric * 0.48
-      : natural
-        ? referenceHeight * (0.286 - 0.09 * compact) + Math.max(0, referenceHeight - 350) * 0.18
-        : height * 0.4;
-    const center = config.single ? 407 : natural ? 12 : 0,
+    const y = config.cover
+      ? 38 + extraHeight * 0.37
+      : config.single
+        ? metric * 0.48
+        : natural
+          ? referenceHeight * (0.286 - 0.09 * compact) + Math.max(0, referenceHeight - 350) * 0.18
+          : height * 0.4;
+    const center = config.cover ? 0 : config.single ? 407 : natural ? 12 : 0,
       z = focused?.z ?? 0;
     const minDist = config.single
       ? 460
       : Math.max(300, (Math.max(0, (focused?.height ?? plan.height) - y) + 28) / Math.sin(pitch));
-    const target = Math.max(minDist, fit / zoom);
+    const target = config.cover ? fit : Math.max(minDist, fit / zoom);
     const far = Math.max(50000, Math.ceil((target * 4) / 10000) * 10000);
     if (far !== cam.far) {
       cam.far = far;
@@ -652,23 +688,32 @@ export function mount(
     ty = ease(ty, y);
     tx = ease(tx, center);
     tz = ease(tz, z);
-    cam.position.set(
-      tx + dist * Math.sin(yaw) * Math.cos(pitch),
-      ty + dist * Math.sin(pitch),
-      tz + dist * Math.cos(yaw) * Math.cos(pitch),
-    );
+    if (config.cover)
+      cam.position.set(
+        0,
+        ty + dist * Math.sin((coverNarrow ? 20 : 14) * rad),
+        dist * Math.cos((coverNarrow ? 20 : 14) * rad),
+      );
+    else
+      cam.position.set(
+        tx + dist * Math.sin(yaw) * Math.cos(pitch),
+        ty + dist * Math.sin(pitch),
+        tz + dist * Math.cos(yaw) * Math.cos(pitch),
+      );
     cam.lookAt(tx, ty, tz);
     if (config.cover) {
       cam.setViewOffset(
         aspect,
         1,
-        coverNarrow ? 0 : -aspect * 0.205,
-        coverNarrow ? -0.108 : 0,
+        coverNarrow
+          ? 0
+          : -aspect * (0.173 + 0.045 * (1 - T.MathUtils.smoothstep(aspect, 2.25, 3.14))),
+        coverNarrow ? -0.165 : 0,
         aspect,
         1,
       );
     } else if (cam.view?.enabled) cam.clearViewOffset();
-    if (optics && tabletop) optics.draw(scene, dist, zoom);
+    if (optics && tabletop) optics.draw(scene, dist, zoom, !!config.cover);
     else renderer.render(scene, cam);
     if (welcome) {
       if (config.cover && !reduced.matches) welcome();

@@ -137,3 +137,33 @@ export const groupPiles = schedule(
     weight: Math.pow(3 - Math.floor(i / 2), 1.23) * (i % 2 ? 0.86 : 1.14),
   })),
 );
+
+// Framed still life. The near stacks lead into staggered rows behind the focus plane.
+// Start at the front for small balances, then distribute further bundles by weight.
+const portraitSlots = [
+  [0, 111, -0.375, 1.3],
+  [-125, -25, -0.38, 2.3],
+  [210, 4, 0.46, 4.2],
+  [109, -101, 0.54, 8.1],
+  [-96, -150, -0.34, 5.5],
+  [283, -144, -0.28, 7.8],
+  [35, -280, -0.33, 12.5],
+  [-161, -282, 0.23, 6.3],
+  [228, -280, -0.17, 9.4],
+  [32, 30, -0.375, 1.85],
+  ...Array.from({ length: 15 }, (_, i) => [
+    ((i % 3) - 1) * 213 + 42 * Math.sin(i * 0.63),
+    -433 - Math.floor(i / 3) * 121,
+    0.19 * Math.sin(i * 2.3),
+    9.6 + (i % 3) * 1.3,
+  ]),
+].map(([x, z, yaw, weight]) => ({ x, z, yaw, weight }));
+const backgroundPiles = schedule(portraitSlots);
+export function coverPiles(fen: number) {
+  const base = backgroundPiles(Math.max(0, fen - 4 * BUNDLE));
+  for (const [index, i] of [0, 3, 1, 2].entries()) {
+    base[i].amount += Math.max(0, Math.min(BUNDLE, fen - index * BUNDLE));
+    base[i].height = base[i].amount / 100000;
+  }
+  return base;
+}
