@@ -3,7 +3,7 @@ export const presentation = {
   "sourceHashes": {
     "src/App.tsx": "c44e46ee26e3a9a1c0d69008da55a4b93c51eea96082190722579673ced8fdde",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
-    "src/Vault.tsx": "0b5c406c72317416b0a619021b3e5f817f0a6be14c6e3ec7b4cd35e34f7c1a0e",
+    "src/Vault.tsx": "2c6e2df0f4cc0141c6b19158c447ce95fc1402788932af9e17809c2b710438a0",
     "src/Blueprint.tsx": "2e14c9ff96bf3ee2d4a0f2ce3c5c59dc864852b1a027bc6a2be28d792eb8215c"
   },
   "components": {
@@ -902,7 +902,6 @@ export const presentation = {
         "cm 桌面折算，纸叠占地",
         "%（不计间隙）",
         "总资产",
-        "私人金库",
         "约",
         "叠 ·",
         "kg ·",
@@ -913,7 +912,6 @@ export const presentation = {
         "×",
         "备注",
         "目标",
-        "·",
         "· 目标建设",
         "资产口径",
         "现金布局",
@@ -925,6 +923,7 @@ export const presentation = {
         "恢复视角",
         "近看纸张",
         "拖动旋转，双指或滚轮缩放，双击复位。点击现金查看详情。",
+        "回放布局",
         "固定起点对比",
         "余额变化含资金进出，不等同于投资损益。",
         "·"
@@ -1001,7 +1000,7 @@ export const presentation = {
           "dynamic": false
         },
         {
-          "name": "label",
+          "name": "aria-label",
           "source": "\"金库模式\"",
           "dynamic": false
         },
@@ -1048,6 +1047,11 @@ export const presentation = {
         {
           "name": "label",
           "source": "\"播放速度\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"回放布局\"",
           "dynamic": false
         }
       ]

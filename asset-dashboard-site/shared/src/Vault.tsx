@@ -11,10 +11,21 @@ import {
   Play,
   Pause,
   Box,
+  Layers3,
+  History,
+  Target,
 } from 'lucide-react';
 import type { State } from './domain';
 import { balances, defaultPlan, historyRange } from './wealth';
-import { DESK, deskShare, physical, type Display, type Part } from './vaultLayout';
+import {
+  DESK,
+  deskShare,
+  coverPiles,
+  groupPiles,
+  physical,
+  type Display,
+  type Part,
+} from './vaultLayout';
 
 export const cash = (v: number) =>
   '¥' + (v / 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -174,6 +185,7 @@ function Stage({
   );
 }
 const modes = ['全部财富', '资产解构', '财富时光机', '目标建设'];
+const modeIcons = [Box, Layers3, History, Target];
 const scopes = ['总金融资产', 'FIRE 可投资资产'];
 const ranges = ['1 个月', '3 个月', '半年', '1 年', '全部历史'];
 const durations = [1, 3, 6, 12, 0];
@@ -205,6 +217,7 @@ export function Vault({
     [speed, setSpeed] = useState(1),
     [range, changeRange] = useState(0),
     [baseline, compare] = useState(false),
+    [groupPlayback, setGroupPlayback] = useState(false),
     [shown, show] = useState('实际');
   const engine = useRef<Engine | null>(null);
   const hit = React.useCallback((id: string) => {
@@ -232,10 +245,22 @@ export function Vault({
   const value = simulated ? (shown === '建仓后' ? trial.after : trial.stress) : b.all;
   const goal = (state.blueprint ?? defaultPlan).goal;
   const cover = !!overview && !full;
+  const ModeIcon = modeIcons[modes.indexOf(mode)];
+  const frameHeight = useMemo(() => {
+    if (!timeline) return;
+    const peak = history.reduce((max, item) => {
+      const sums = balances(state, item, fire);
+      if (baseline) return Math.max(max, Math.min(start, sums.all), sums.all - start);
+      if (groupPlayback) return Math.max(max, ...sums.modules.map((m) => m.amount));
+      return Math.max(max, sums.all);
+    }, 0);
+    const distribute = baseline || groupPlayback ? groupPiles : coverPiles;
+    return Math.max(...distribute(Math.min(peak, 15000 * 1e6)).map((p) => p.height));
+  }, [timeline, baseline, groupPlayback, history, state, fire, start]);
   const display = useMemo<Display>(() => {
     let parts: Part[] = [{ id: 'all', name: '全部', amount: value }];
     if (breakdown && group !== '全部') parts = group === '三大类' ? b.modules : b.parts;
-    if (timeline) {
+    if (timeline && (baseline || groupPlayback)) {
       parts = baseline
         ? [
             { id: 'base', name: '起点留存', amount: Math.min(value, start) },
@@ -245,10 +270,11 @@ export function Vault({
     }
     return {
       // The still life is a layout, independent of the dialog's presentation.
-      cover: !!overview && mode === modes[0] && arrange === '自然堆叠',
+      cover: !!overview && !target && parts.length === 1 && (timeline || arrange === '自然堆叠'),
+      frameHeight,
       parts,
       focus: parts.length > 1 ? focus : '',
-      natural: arrange === '自然堆叠' && parts.length === 1,
+      natural: (timeline || arrange === '自然堆叠') && parts.length === 1,
       props,
       quality,
       fixed: scale === '固定尺度',
@@ -258,6 +284,8 @@ export function Vault({
     };
   }, [
     !!overview,
+    groupPlayback,
+    frameHeight,
     mode,
     value,
     arrange,
@@ -352,7 +380,8 @@ export function Vault({
       {!single && display.parts.length === 1 && (
         <span>
           按 {DESK.width / 10} × {DESK.depth / 10} cm 桌面折算，纸叠占地{' '}
-          {(deskShare(value, display.natural) * 100).toFixed(1)}%（不计间隙）
+          {(deskShare(value, display.natural, display.cover || target) * 100).toFixed(1)}
+          %（不计间隙）
         </span>
       )}
     </div>
@@ -412,8 +441,8 @@ export function Vault({
           )}
           <div className="wv-top">
             <div className="wv-title">
-              <Box strokeWidth={1.35} />
-              私人金库
+              <ModeIcon strokeWidth={1.5} />
+              {mode === modes[0] ? '私人金库' : mode}
             </div>
             <strong
               className="wv-money"
@@ -452,7 +481,7 @@ export function Vault({
           </button>
           <div className="wv-bottom">
             {breakdown && (
-              <div className="wv-extra">
+              <div className="wv-extra wv-breakdown">
                 <Choices
                   label="拆分层级"
                   values={['全部', '三大类', '子类']}
@@ -473,7 +502,9 @@ export function Vault({
                         aria-pressed={focus === p.id}
                         onClick={() => select(focus === p.id ? '' : p.id)}
                       >
-                        {p.name}
+                        <strong>
+                          {p.name} <small>{percent(p.amount, value)}</small>
+                        </strong>
                         <span>{cash(p.amount)}</span>
                       </button>
                     ))}
@@ -489,7 +520,7 @@ export function Vault({
               </div>
             )}
             {timeline && (
-              <div className="wv-extra">
+              <div className="wv-extra wv-replay">
                 <div className="wv-run">
                   <button
                     onClick={() => {
@@ -534,6 +565,8 @@ export function Vault({
                     min={0}
                     max={last}
                     value={idx}
+                    aria-valuetext={dateLabel}
+                    style={{ '--elapsed': percent(idx, Math.max(1, last)) } as React.CSSProperties}
                     onChange={(e) => seek(+e.target.value)}
                   />
                 </div>
@@ -541,13 +574,19 @@ export function Vault({
             )}
             {target && (
               <div className="wv-extra wv-progress">
-                <span>
-                  目标 {cash(goal)} · {percent(value, goal)}
-                </span>
-                <span>
-                  {value > goal ? '超额 ' : '待建设 '}
-                  {cash(Math.abs(goal - value))}
-                </span>
+                <strong>{percent(value, goal)}</strong>
+                <div className="wv-goal">
+                  <div>
+                    <span>目标 {cash(goal)}</span>
+                    <span>
+                      {value > goal ? '超额 ' : '待建设 '}
+                      {cash(Math.abs(goal - value))}
+                    </span>
+                  </div>
+                  <div className="wv-meter" aria-hidden="true">
+                    <i style={{ width: percent(Math.min(goal, value), goal) }} />
+                  </div>
+                </div>
               </div>
             )}
             {trial ? (
@@ -581,7 +620,21 @@ export function Vault({
                     <ChevronRight />
                   </button>
                 </div>
-                <Choices label="金库模式" values={modes} value={mode} pick={changeMode} />
+                <div className="wv-choices wv-modes" role="group" aria-label="金库模式">
+                  {modes.map((item, i) => {
+                    const Icon = modeIcons[i];
+                    return (
+                      <button
+                        key={item}
+                        aria-pressed={mode === item}
+                        onClick={() => changeMode(item)}
+                      >
+                        <Icon size={17} strokeWidth={1.6} aria-hidden="true" />
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
               </>
             )}
           </div>
@@ -734,6 +787,20 @@ export function Vault({
                   value={speed + '×'}
                   pick={(v) => setSpeed(parseFloat(v))}
                 />
+                {!baseline && (
+                  <div>
+                    回放布局
+                    <Choices
+                      label="回放布局"
+                      values={['全部财富', '三大类']}
+                      value={groupPlayback ? '三大类' : '全部财富'}
+                      pick={(v) => {
+                        setGroupPlayback(v === '三大类');
+                        select('');
+                      }}
+                    />
+                  </div>
+                )}
                 <label className="wv-check">
                   <input
                     type="checkbox"

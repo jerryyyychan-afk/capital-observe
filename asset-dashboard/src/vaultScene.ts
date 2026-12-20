@@ -2,7 +2,15 @@ import { lens } from './vaultLens';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { paper, studio, ruler, seed } from './vaultArt';
-import { coverPiles, naturalPiles, groupPiles, layout, pile, type Display } from './vaultLayout';
+import {
+  studioCapacity,
+  coverPiles,
+  naturalPiles,
+  groupPiles,
+  layout,
+  pile,
+  type Display,
+} from './vaultLayout';
 
 import { bundleGeometry, finishPaper } from './vaultPaper';
 import { writingDesk, windowShadows } from './vaultDesk';
@@ -94,6 +102,7 @@ export function mount(
     parent.add(o);
     return o;
   }
+  // Shared studio lighting is independent of the composition and the number of groups.
   const portrait = { value: false };
   const desk = writingDesk(scene, tex, portrait);
   const env = tex(studio());
@@ -292,30 +301,48 @@ export function mount(
   leaves.frustumCulled = false;
   leaves.receiveShadow = true;
   scene.add(leaves);
-  const glass = new T.MeshBasicMaterial({
-    color: 0xb7e6eb,
+  // One translucent volume per occupied target slot. The top rim and thin
+  // paper lips indicate remaining height without drawing a wire cage.
+  const glass = new T.ShaderMaterial({
     transparent: true,
-    opacity: 0.065,
     depthWrite: false,
-    side: T.FrontSide,
+    vertexShader: `
+    varying vec3 pos;
+    varying float height;
+    varying vec3 n;
+    void main(){
+      pos=position;
+      height=length(instanceMatrix[1].xyz);
+      n=normal;
+      gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+    }`,
+    fragmentShader: `
+    varying vec3 pos;
+    varying float height;
+    varying vec3 n;
+    void main(){
+      float fromTop=(.5-pos.y)*height;
+      float boundary=min(77.5-abs(pos.x),38.5-abs(pos.z));
+      float top=step(.5,n.y);
+      float rim=mix(fromTop,boundary,top);
+      float lip=1.-smoothstep(0.,max(.62,1.3*fwidth(rim)),rim);
+      float paper=1.-smoothstep(0.,max(.46,fwidth(fromTop)),abs(mod(fromTop+5.,10.)-5.));
+      float band=1.-smoothstep(9.,9.65,abs(pos.x));
+      float alpha=.035+.068*top+.061*paper*(1.-top)+band*.092+.28*lip;
+      gl_FragColor=vec4(mix(vec3(.126,.38,.36),vec3(.46,.87,.76),lip+band*.2),alpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
   });
   const glassGeo = new T.BoxGeometry(155, 1, 77);
-  const edgeMat = new T.LineBasicMaterial({
-    color: 0xd0eeee,
-    transparent: true,
-    opacity: 0.38,
-    depthWrite: false,
-  });
-  const edges = new T.EdgesGeometry(glassGeo);
-  [edges, geo, glassGeo].forEach((g) => geos.add(g));
-  [note, glass, edgeMat].forEach((m) => mats.add(m));
-  const outlines: T.LineSegments[] = [];
+  [geo, glassGeo].forEach((g) => geos.add(g));
+  [note, glass].forEach((m) => mats.add(m));
   const ao = contact(scene, 211, 118, 0, 0);
   scene.remove(ao);
   let cash = new T.InstancedMesh(geo, note, 512);
   cash.castShadow = cash.receiveShadow = true;
   cash.frustumCulled = false;
-  const future = new T.InstancedMesh(glassGeo, glass, 20);
+  const future = new T.InstancedMesh(glassGeo, glass, Math.max(20, studioCapacity));
   future.frustumCulled = false;
   scene.add(cash, future);
   const shadows: T.Mesh[] = [],
@@ -333,9 +360,11 @@ export function mount(
   let cardAspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
   let narrow = canvas.clientWidth <= 650;
   const homeTilt = () => (narrow ? 20 : 14) * rad;
+  const tableYaw = -0.235;
+  const tablePitch = () => (narrow ? 29 : 19) * rad;
   let memory: { yaw: number; pitch: number; zoom: number } | undefined;
-  let yaw = initial.cover ? 0 : -0.62,
-    pitch = initial.cover ? homeTilt() : 22 * rad,
+  let yaw = initial.cover ? 0 : tableYaw,
+    pitch = initial.cover ? homeTilt() : tablePitch(),
     zoom = 1,
     dyaw = yaw,
     dpitch = pitch,
@@ -393,19 +422,20 @@ export function mount(
     const reset = next.single !== config.single || next.cover !== config.cover;
     if (reset) {
       if (config.cover) memory = { yaw: dyaw, pitch: dpitch, zoom: dzoom };
-      dyaw = next.single ? 0.13 : -0.62;
-      dpitch = (next.single ? 10 : 22) * rad;
+      dyaw = next.single ? 0.13 : tableYaw;
+      dpitch = next.single ? 10 * rad : tablePitch();
       dzoom = 1;
     }
     const changed = next.focus !== config.focus || rearrange;
     if (changed) dzoom = 1;
-    if (!!next.cover !== portrait.value) {
-      const hero = !!next.cover;
-      if (hero && !config.cover) {
-        yaw = dyaw = memory?.yaw ?? 0;
-        pitch = dpitch = memory?.pitch ?? homeTilt();
-        zoom = dzoom = memory?.zoom ?? 1;
-      }
+    if (next.cover && !config.cover) {
+      yaw = dyaw = memory?.yaw ?? 0;
+      pitch = dpitch = memory?.pitch ?? homeTilt();
+      zoom = dzoom = memory?.zoom ?? 1;
+    }
+    if (reset) dist = 0;
+    const hero = !next.single;
+    if (hero !== portrait.value) {
       portrait.value = hero;
       scene.environmentIntensity = hero ? 0.22 : 0.38;
       ambient.intensity = hero ? 0.26 : 0.6;
@@ -426,17 +456,13 @@ export function mount(
 
     column.visible = next.single && next.props !== false;
     props.visible = !next.single && next.parts.length === 1 && next.props !== false;
-    cup.position.set(next.cover ? -1050 : 865, 0, next.cover ? -420 : -786);
-    phone.position.set(
-      next.cover ? 381 : next.natural ? 4 : 66,
-      0,
-      next.cover ? 155 : next.natural ? 388 : 342,
-    );
+    cup.position.set(-1050, 0, -420);
+    phone.position.set(next.cover ? 381 : 540, 0, next.cover ? 155 : 336);
     if (next.natural && !next.single && next.parts.length === 1) {
       plan.height = Math.max(
-        ...(next.cover ? coverPiles : naturalPiles)(Math.max(next.parts[0].amount, next.goal)).map(
-          (p) => p.height,
-        ),
+        ...(next.cover || next.goal ? coverPiles : naturalPiles)(
+          Math.max(next.parts[0].amount, next.goal),
+        ).map((p) => p.height),
       );
     }
     const mh = Math.max(2200, Math.ceil(plan.height / 500) * 500 + 100);
@@ -494,12 +520,15 @@ export function mount(
     for (const t of live) {
       const natural = config.natural && live.length === 1 && !config.single;
       const capacity = t.cols * t.rows;
+      const distribute = config.cover || t.target ? coverPiles : naturalPiles;
       const piles = natural
-        ? (config.cover ? coverPiles : naturalPiles)(t.amount)
+        ? distribute(t.amount)
         : live.length > 1
           ? groupPiles(t.amount)
           : undefined;
-      const targets = natural && !config.cover ? naturalPiles(t.target) : undefined;
+      const targets = natural && t.target ? distribute(t.target) : undefined;
+      const sin = Math.sin(t.yaw),
+        cos = Math.cos(t.yaw);
       const support =
         config.cover && piles && piles[9].height <= 30 && piles[0].height <= 45
           ? piles[9].height
@@ -511,9 +540,13 @@ export function mount(
       }
       for (let i = 0; i < (piles?.length ?? capacity); i++) {
         const slot = piles?.[i];
-        const x = slot ? t.x + slot.x : t.x + ((i % t.cols) - (t.cols - 1) / 2) * 159,
-          z = slot ? t.z + slot.z : t.z + (Math.floor(i / t.cols) - (t.rows - 1) / 2) * 81,
-          angle = slot?.yaw ?? 0,
+        const x = slot
+            ? t.x + slot.x * cos + slot.z * sin
+            : t.x + ((i % t.cols) - (t.cols - 1) / 2) * 159,
+          z = slot
+            ? t.z + slot.z * cos - slot.x * sin
+            : t.z + (Math.floor(i / t.cols) - (t.rows - 1) / 2) * 81,
+          angle = (slot?.yaw ?? 0) + t.yaw,
           h = slot?.height ?? pile(t.amount, i, capacity),
           goal = targets?.[i].height ?? pile(t.target, i, capacity);
         if (h > 0) {
@@ -583,25 +616,14 @@ export function mount(
         }
         if (goal > h) {
           temp.position.set(x, (h + goal) / 2, z);
-          temp.rotation.y = angle;
+          temp.rotation.set(0, angle, 0);
           temp.scale.set(1, goal - h, 1);
           temp.updateMatrix();
-          future.setMatrixAt(empty, temp.matrix);
-          if (!outlines[empty]) {
-            const lines = new T.LineSegments(edges, edgeMat);
-            outlines.push(lines);
-            scene.add(lines);
-          }
-          const lines = outlines[empty++];
-          lines.visible = true;
-          lines.position.copy(temp.position);
-          lines.rotation.y = angle;
-          lines.scale.copy(temp.scale);
+          future.setMatrixAt(empty++, temp.matrix);
         }
       }
     }
     for (let i = shadowIndex; i < shadows.length; i++) shadows[i].visible = false;
-    for (let i = empty; i < outlines.length; i++) outlines[i].visible = false;
     leaves.count = exposed;
     leaves.instanceMatrix.needsUpdate = true;
     if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
@@ -665,18 +687,26 @@ export function mount(
     const fixed = config.fixed || config.lock;
     const w = focused && !fixed ? 355 : plan.width,
       d = focused && !fixed ? 255 : plan.depth;
-    const height = fixed ? (config.parts.length > 1 ? 345 : 160) : (focused?.height ?? plan.height);
+    const height = fixed
+      ? (config.frameHeight ?? (config.parts.length > 1 ? 345 : 160))
+      : (focused?.height ?? plan.height);
     const tabletop = !config.single && config.parts.length === 1;
     const natural = tabletop && config.natural;
     const aspect = cam.aspect;
     const compact = T.MathUtils.smoothstep(aspect, 0.58, 1.25);
-    const referenceHeight = fixed ? 340 : height;
+    const referenceHeight = config.cover
+      ? (config.frameHeight ?? (config.fixed ? 340 : height))
+      : fixed
+        ? 340
+        : height;
+    // Let the group fill the frame, with room below for controls. Focus uses
+    // the selected group's own bounds, and playback keeps the same scale.
     const span = natural
-      ? Math.max(874 + 135 * (1 - compact), referenceHeight * (1.37 + 0.32 * (1 - compact)) + 395)
+      ? Math.max(545 / aspect, referenceHeight * 1.07 + 298)
       : Math.max(
-          550,
-          ((w * 0.93 + d * 0.54) * (tabletop ? 1.07 : 0.965)) / aspect,
-          (d * 0.52 + w * 0.3 + Math.max(100, height) * 0.87) * 1.72,
+          300,
+          (w * 1.01 + d * 0.21) / aspect,
+          (d * 0.34 + w * 0.068 + Math.max(80, height) * 0.98) * 1.34,
         );
     const coverNarrow = narrow;
     const extraHeight = Math.max(0, referenceHeight - 150);
@@ -691,10 +721,10 @@ export function mount(
       : config.single
         ? metric * 0.48
         : natural
-          ? referenceHeight * (0.286 - 0.09 * compact) + Math.max(0, referenceHeight - 350) * 0.18
-          : height * 0.4;
+          ? referenceHeight * (0.47 - 0.045 * compact)
+          : height * (focused || fixed ? 0.44 : 0.33);
     const center = config.cover ? 0 : config.single ? 407 : natural ? 12 : 0,
-      z = focused?.z ?? 0;
+      z = focused?.z ?? (natural && !config.cover ? -122 : 0);
     const minDist = config.single
       ? 460
       : Math.max(300, (Math.max(0, (focused?.height ?? plan.height) - y) + 28) / Math.sin(pitch));
@@ -736,11 +766,21 @@ export function mount(
         aspect,
         1,
       );
+    } else if (!config.single) {
+      cam.zoom = 1;
+      cam.setViewOffset(
+        aspect,
+        1,
+        -aspect * 0.062 * compact,
+        natural ? 0.025 : 0.053 + 0.045 * (1 - compact),
+        aspect,
+        1,
+      );
     } else if (cam.view?.enabled) {
       cam.zoom = 1;
       cam.clearViewOffset();
     }
-    if (optics && tabletop) optics.draw(scene, dist, zoom, !!config.cover);
+    if (optics && !config.single) optics.draw(scene, dist, zoom, portrait.value);
     else renderer.render(scene, cam);
     if (welcome) {
       if (config.cover && !reduced.matches) welcome();
@@ -842,8 +882,8 @@ export function mount(
   });
   function reset() {
     clearTimeout(pendingHit);
-    dyaw = config.cover ? 0 : config.single ? 0.13 : -0.62;
-    dpitch = config.cover ? homeTilt() : (config.single ? 10 : 22) * rad;
+    dyaw = config.cover ? 0 : config.single ? 0.13 : tableYaw;
+    dpitch = config.cover ? homeTilt() : config.single ? 10 * rad : tablePitch();
     dzoom = 1;
     invalidate();
   }

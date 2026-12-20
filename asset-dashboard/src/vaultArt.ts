@@ -85,14 +85,27 @@ export function paper() {
     ridge.forEach(([x, y]) => g.lineTo(x, y));
     g.lineTo(1501, 713);
     g.lineTo(810, 713);
-    g.fillStyle = ['#ce8e9b', '#a84f60', '#bd7885', '#92384a', '#a14a5a', '#772f43'][k];
+    g.fillStyle = ['#deb0b6', '#c77688', '#bb6878', '#a4455b', '#93334e', '#71253a'][k];
     g.fill();
-    for (let j = 0; j < 18; j++)
+    // Engraved hatching follows the slopes, with a denser shadow on the lee side.
+    for (let j = 0; j < 30; j++)
       line(
-        ridge.map(([x, y]) => [x, y + j * 3]),
-        '#ffdec575',
-        1.2,
+        ridge.map(([x, y], i) => [x, y + j * 3.2 + j * Math.sin(i * 0.093 + k) * 0.96]),
+        j % 4 === 0 ? '#73123057' : '#ffeddb91',
+        1.25,
       );
+    for (let i = 2; i < ridge.length - 2; i++) {
+      const [x, y] = ridge[i],
+        slope = ridge[i + 2][1] - ridge[i - 2][1];
+      line(
+        series(16, (j) => [
+          x + j * (0.44 + 0.86 * Math.cos(0.05 * i)) + 3 * Math.sin(0.4 * j + i * 0.12),
+          y + 2 + j * 4.4,
+        ]),
+        slope > 0 ? '#6e173c80' : '#fcdbccb0',
+        1.38,
+      );
+    }
   }
   const print = (
     s: string,
@@ -132,6 +145,41 @@ export function paper() {
         '#631d33c7',
         3,
       );
+    }
+  }
+  // A few foreground pines break up the repeating, finer mountain contours.
+  for (const [x, y, h] of [
+    [989, 644, 126],
+    [1120, 626, 80],
+    [1314, 678, 155],
+    [1407, 656, 93],
+  ]) {
+    const trunk = series(29, (i) => [x + Math.sin(i * 0.24) * 9 + i * 0.42, y - (i * h) / 29]);
+    line(trunk, '#5a122b', 6);
+    for (let i = 9; i < 29; i += 3) {
+      const [u, v] = trunk[i],
+        dx = (i % 2 ? 1 : -1) * (40 + rand() * 30) * (1.24 - i / 42);
+      line(
+        [
+          [u, v],
+          [u + dx * 0.64, v - 6],
+          [u + dx, v - 21],
+        ],
+        '#59122e',
+        4,
+      );
+      for (let j = 0; j < 44; j++) {
+        const X = u + dx + (rand() - 0.5) * 64,
+          Y = v - 22 + rand() * 11 + Math.abs(X - u - dx) * 0.23;
+        line(
+          [
+            [X, Y],
+            [X + rand() * 12 - 6, Y - 4 - rand() * 8],
+          ],
+          '#551028cf',
+          3.5,
+        );
+      }
     }
   }
   print('C A P I T A L    O B S E R V E R', 100, 691, 26, '#8c2137', 'serif');

@@ -1,15 +1,17 @@
 export const DESK = { width: 1120, depth: 640 } as const;
 // All amounts are fen, all world coordinates are millimetres.
 export const BUNDLE = 1_000_000;
-export function deskShare(fen: number, natural = false) {
+export function deskShare(fen: number, natural = false, studio = false) {
   const slots = natural
-    ? naturalPiles(Math.min(fen, 150 * BUNDLE)).filter((p) => p.amount > 0).length
+    ? (studio ? coverPiles : naturalPiles)(Math.min(fen, 500 * BUNDLE)).filter((p) => p.amount > 0)
+        .length
     : Math.min(20, Math.ceil(fen / BUNDLE));
   return (slots * 155 * 77) / (DESK.width * DESK.depth);
 }
 export type Part = { id: string; name: string; amount: number };
 export type Display = {
   cover?: boolean;
+  frameHeight?: number;
   parts: Part[];
   focus: string;
   single: boolean;
@@ -39,6 +41,7 @@ export function layout({ parts, focus, single, goal }: Display) {
     deep = Math.ceil(parts.length / across);
   const width = cols * 159,
     depth = rows * 81;
+  const rowGap = split ? 94 : 60;
   const towers = parts.map((p, i) => {
     const count = Math.min(rows * cols, Math.ceil(Math.max(p.amount, goal) / BUNDLE));
     const height = split
@@ -49,7 +52,8 @@ export function layout({ parts, focus, single, goal }: Display) {
     return {
       ...p,
       x: ((i % across) - (n - 1) / 2) * (width + 58),
-      z: (row - (deep - 1) / 2) * (depth + 60),
+      z: (row - (deep - 1) / 2) * (depth + rowGap),
+      yaw: split ? [-0.136, 0.116, 0.135, -0.09][i % 4] : 0,
       cols,
       rows,
       count,
@@ -59,7 +63,7 @@ export function layout({ parts, focus, single, goal }: Display) {
   return {
     towers,
     width: (width + 58) * across - 58,
-    depth: (depth + 60) * deep - 60,
+    depth: (depth + rowGap) * deep - rowGap,
     height: Math.max(0, ...towers.map((t) => t.height)),
     focus: towers.find((t) => t.id === focus),
   };
@@ -134,7 +138,7 @@ export const groupPiles = schedule(
     x: ((i % 2) - 0.5) * 168,
     z: (Math.floor(i / 2) - 1) * 94,
     yaw: 0.045 * Math.sin(i * 3.6),
-    weight: Math.pow(3 - Math.floor(i / 2), 1.23) * (i % 2 ? 0.86 : 1.14),
+    weight: [1.7, 1.29, 1.08, 0.87, 0.61, 0.36][i],
   })),
 );
 
@@ -159,6 +163,7 @@ const portraitSlots = [
   ]),
 ].map(([x, z, yaw, weight]) => ({ x, z, yaw, weight }));
 const backgroundPiles = schedule(portraitSlots);
+export const studioCapacity = portraitSlots.length;
 export function coverPiles(fen: number) {
   const base = backgroundPiles(Math.max(0, fen - 4 * BUNDLE));
   for (const [index, i] of [0, 3, 1, 2].entries()) {

@@ -7,6 +7,8 @@ import {
   coverPiles,
   naturalPiles,
   groupPiles,
+  layout,
+  studioCapacity,
 } from '../src/vaultLayout.ts';
 import { bundleGeometry } from '../src/vaultPaper.ts';
 
@@ -79,5 +81,46 @@ test('all natural piles have clearance including small per-bundle offsets and ro
           ),
         );
       }
+  }
+});
+
+test('the goal overlay uses the same slots as real cash, even for a partial bundle', () => {
+  for (const total of [0, 1, 7 * BUNDLE + 52, 192 * BUNDLE + 63, 610 * BUNDLE, 15000 * BUNDLE]) {
+    const slots = coverPiles(total);
+    const target = 420 * BUNDLE + 85;
+    const placeholder = coverPiles(target);
+    assert.equal(slots.length, studioCapacity);
+    const missing = placeholder.reduce((sum, p, i) => {
+      const s = slots[i];
+      assert.deepEqual([s.x, s.z, s.yaw], [p.x, p.z, p.yaw]);
+      return sum + Math.max(0, p.amount - s.amount);
+    }, 0);
+    assert.equal(missing, Math.max(0, target - total));
+    assert.equal(
+      deskShare(total, true, true),
+      (slots.filter((p) => p.amount > 0).length * 155 * 77) / (DESK.width * DESK.depth),
+    );
+  }
+});
+test('turned category groups stay inside the gap between neighboring clusters', () => {
+  const parts = Array.from({ length: 12 }, (_, i) => ({
+    id: String(i),
+    name: String(i),
+    amount: 91 * BUNDLE + i,
+  }));
+  const plan = layout({ parts, focus: '', single: false, fixed: false, goal: 0, lock: false });
+  for (const t of plan.towers) {
+    const piles = groupPiles(t.amount);
+    assert.equal(t.height, Math.max(...piles.map((p) => p.height)));
+    const sin = Math.sin(t.yaw),
+      cos = Math.cos(t.yaw);
+    for (const p of piles) {
+      const x = Math.abs(p.x * cos + p.z * sin),
+        z = Math.abs(p.z * cos - p.x * sin);
+      const c = Math.abs(Math.cos(p.yaw + t.yaw)),
+        s = Math.abs(Math.sin(p.yaw + t.yaw));
+      assert.ok(x + 81 * c + 41 * s < 188);
+      assert.ok(z + 81 * s + 41 * c < 168.5);
+    }
   }
 });
