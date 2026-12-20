@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUNDLE, deskShare, DESK } from '../src/vaultLayout.ts';
+import { BUNDLE, deskShare, DESK, naturalPiles, groupPiles } from '../src/vaultLayout.ts';
 import { bundleGeometry } from '../src/vaultPaper.ts';
 
 test('desk coverage counts only occupied positions and stops increasing after the first layer', () => {
@@ -28,5 +28,49 @@ test('cut edges, raised wrapper and top leaves share a bounded atlas and fit the
     for (const attr of Object.values(geo.attributes))
       assert.ok(Array.from(attr.array).every(Number.isFinite));
     geo.dispose();
+  }
+});
+
+test('both distributions preserve every cent, height and existing pile when adding one bundle', () => {
+  for (const distribute of [naturalPiles, groupPiles]) {
+    for (const n of [0, 1, 35, 98, 112, 235, 401, 2000, 15000]) {
+      const sum = n * BUNDLE + 456711;
+      const a = distribute(sum),
+        next = distribute(sum + BUNDLE);
+      assert.equal(
+        a.reduce((total, p) => total + p.amount, 0),
+        sum,
+      );
+      assert.equal(a.filter((p) => p.amount % BUNDLE !== 0).length, 1);
+      assert.equal(Math.round(a.reduce((total, p) => total + p.height, 0) * 100000), sum);
+      assert.deepEqual(distribute(sum), a);
+      a.forEach((p, i) => {
+        assert.deepEqual([p.x, p.z, p.yaw], [next[i].x, next[i].z, next[i].yaw]);
+        assert.ok(next[i].amount >= p.amount);
+      });
+    }
+  }
+});
+test('all natural piles have clearance including small per-bundle offsets and rotations', () => {
+  for (const arrange of [naturalPiles, groupPiles]) {
+    const piles = arrange(510 * BUNDLE);
+    for (const [i, a] of piles.entries())
+      for (const b of piles.slice(0, i)) {
+        const dx = a.x - b.x,
+          dz = a.z - b.z,
+          d = Math.abs(a.yaw - b.yaw);
+        // Half widths with margin for individual paper movement and the strap.
+        const x = 81,
+          z = 41;
+        assert.ok(
+          [a.yaw, b.yaw].some(
+            (yaw) =>
+              Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) >
+                x * (1 + Math.abs(Math.cos(d))) + z * Math.abs(Math.sin(d)) ||
+              Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) >
+                z * (1 + Math.abs(Math.cos(d))) + x * Math.abs(Math.sin(d)),
+          ),
+        );
+      }
   }
 });

@@ -2,7 +2,7 @@ import { lens } from './vaultLens';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { paper, studio, ruler, seed } from './vaultArt';
-import { layout, pile, type Display } from './vaultLayout';
+import { naturalPiles, groupPiles, layout, pile, type Display } from './vaultLayout';
 
 import { bundleGeometry, finishPaper } from './vaultPaper';
 import { writingDesk } from './vaultDesk';
@@ -16,8 +16,9 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     antialias: true,
     powerPreference: 'high-performance',
   });
+  renderer.debug.onShaderError = () => canvas.dispatchEvent(new Event('vault-failed'));
   const scene = new T.Scene(),
-    cam = new T.PerspectiveCamera(34, 1, 4, 50000);
+    cam = new T.PerspectiveCamera(25, 1, 4, 50000);
   const mobile = matchMedia('(max-width: 700px)'),
     reduced = matchMedia('(prefers-reduced-motion: reduce)');
   renderer.shadowMap.enabled = true;
@@ -25,9 +26,40 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
   renderer.shadowMap.type = T.VSMShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
-  scene.background = new T.Color(0x111b26);
-  scene.fog = new T.FogExp2(0x101e2c, 0.000084);
-  const optics = mobile.matches ? undefined : lens(renderer, cam);
+  scene.background = new T.Color(0x101419);
+  scene.fog = new T.FogExp2(0x101419, 0.000055);
+  let optics: ReturnType<typeof lens>;
+  const strong = navigator.hardwareConcurrency >= 8;
+  let low = false,
+    high = false,
+    frameLimit = 0,
+    slow = 0,
+    autoReduced = false;
+  function quality(keep: boolean) {
+    if (!keep) {
+      autoReduced = false;
+      slow = 0;
+    }
+    low = config.quality === '性能优先' || (config.quality !== '高' && autoReduced);
+    high = !low && (config.quality === '高' || !mobile.matches || strong);
+    if (high && !optics) optics = lens(renderer, cam);
+    if (!high && optics) {
+      optics.dispose();
+      optics = undefined;
+    }
+    frameLimit = mobile.matches || low ? 30 : 0;
+    const resolution = low ? 768 : high && !mobile.matches ? 1536 : 1024;
+    if (shadow.mapSize.x !== resolution) {
+      shadow.dispose();
+      shadow.map = null;
+      shadow.mapPass = null;
+      shadow.mapSize.setScalar(resolution);
+    }
+    shadow.radius = resolution / 152;
+    shadow.blurSamples = low ? 5 : 10;
+    renderer.shadowMap.needsUpdate = true;
+    resize();
+  }
   const maps = new Set<T.Texture>(),
     mats = new Set<T.Material>(),
     geos = new Set<T.BufferGeometry>();
@@ -62,17 +94,17 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
   const env = tex(studio());
   env.mapping = T.EquirectangularReflectionMapping;
   scene.environment = env;
-  scene.environmentIntensity = 0.54;
-  const sun = new T.DirectionalLight(0xffe9ce, 2.53);
-  sun.position.set(-960, 1370, -680);
+  scene.environmentIntensity = 0.38;
+  const sun = new T.DirectionalLight(0xf1f6ff, 2.05);
+  sun.position.set(-1456, 1300, -312);
   sun.castShadow = true;
   const shadow = sun.shadow;
-  shadow.mapSize.setScalar(mobile.matches ? 768 : 1536);
+  shadow.mapSize.setScalar(mobile.matches ? 1024 : 1536);
   shadow.blurSamples = 10;
   shadow.radius = mobile.matches ? 5 : 11;
   shadow.intensity = 0.93;
   shadow.bias = -0.00018;
-  shadow.normalBias = 0.45;
+  shadow.normalBias = 0.39;
   Object.assign(shadow.camera, {
     left: -880,
     right: 880,
@@ -82,11 +114,11 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     far: 3500,
   });
   shadow.camera.updateProjectionMatrix();
-  scene.add(sun, new T.HemisphereLight(0xfff4e9, 0xb19582, 0.64));
-  const fill = new T.DirectionalLight(0xc4dfff, 0.52);
+  scene.add(sun, new T.HemisphereLight(0xe2ebff, 0xaab4bf, 0.6));
+  const fill = new T.DirectionalLight(0xdce9ff, 0.28);
   fill.position.set(360, 390, 650);
   scene.add(fill);
-  const rim = new T.DirectionalLight(0xb3e2ff, 1.12);
+  const rim = new T.DirectionalLight(0xcadff1, 0.78);
   rim.position.set(330, 270, -850);
   scene.add(rim);
   const props = new T.Group();
@@ -114,79 +146,111 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     o.castShadow = false;
     return o;
   }
-  // A stoneware espresso cup, glazed lip, coffee and saucer. 132 mm diameter.
   const cup = new T.Group();
   props.add(cup);
-  cup.position.set(-473, -4, 72);
-  const ceramic = mat(0x344854, 0.19);
-  const lathe = (profile: number[][], m: T.MeshStandardMaterial) =>
-    add(
-      cup,
-      new T.LatheGeometry(
-        profile.map(([x, y]) => new T.Vector2(x, y)),
-        64,
-      ),
-      m,
-    );
-  lathe(
-    [
-      [0, 0],
-      [38, 0],
-      [62, 6],
-      [66, 9],
-      [66, 11],
-      [62, 11],
-      [38, 6],
-      [0, 6],
-    ],
+  cup.position.set(1018, 0, -846);
+  const ceramic = mat(0x59636d, 0.36),
+    coffee = mat(0x110d0d, 0.13);
+  const profile = [
+    [0, 0],
+    [30, 0],
+    [36, 0.5],
+    [40, 4],
+    [42, 10],
+    [43, 37],
+    [44, 82],
+    [43.8, 85],
+    [43.1, 86.2],
+    [41, 86.3],
+    [40, 85.6],
+    [39.6, 83],
+    [39, 38],
+    [38, 14],
+    [36, 9],
+    [0, 9],
+  ];
+  add(
+    cup,
+    new T.LatheGeometry(
+      profile.map(([x, y]) => new T.Vector2(x, y)),
+      80,
+    ),
     ceramic,
   );
-  lathe(
-    [
-      [0, 6],
-      [22, 6],
-      [24, 7],
-      [27, 12],
-      [32, 28],
-      [36, 62],
-      [35.5, 64],
-      [33, 64],
-      [32, 61],
-      [28, 28],
-      [21, 12],
-      [0, 12],
-    ],
-    ceramic,
-  );
-  add(cup, new T.TorusGeometry(16, 4.3, 12, 42), ceramic, -39, 40, 0).scale.y = 1.15;
-  add(cup, new T.CylinderGeometry(31, 31, 1, 64), mat(0x231307, 0.08), 0, 53);
-  add(cup, new T.TorusGeometry(30, 1.3, 10, 60), mat(0xb66532), 0, 53).rotation.x = Math.PI / 2;
-  add(cup, new T.TorusGeometry(34.48, 0.86, 10, 72), mat(0xe7c497, 0.2, 0.54), 0, 63.8).rotation.x =
+  add(cup, new T.TorusGeometry(42.05, 1.24, 12, 80), mat(0x86929e, 0.28), 0, 85.8).rotation.x =
     Math.PI / 2;
-  contact(cup, 164, 162, 0, 0, true);
-  const pen = new T.Group();
-  props.add(pen);
-  pen.position.set(465, 1.7, 32);
-  pen.rotation.set(Math.PI / 2, 0, -0.34);
-  const brass = mat(0xd3a25a, 0.22, 0.48),
-    onyx = mat(0x202127, 0.26, 0.32);
-  for (const [r1, r2, h, y, m] of [
-    [5, 5, 112, 0, onyx],
-    [5.6, 5.6, 30, 48, onyx],
-    [5.7, 5.7, 3, 32, brass],
-    [5.7, 5.7, 2, 63, brass],
-    [5, 0.8, 17, -64, brass],
-    [5.2, 5.2, 2, -55, brass],
-  ] as const)
-    add(pen, new T.CylinderGeometry(r1, r2, h, 32), m, 0, y);
-  add(pen, new RoundedBoxGeometry(3, 33, 2, 2, 0.8), brass, 0, 44, -6);
-  const penShade = contact(props, 25, 158, 465, 32);
-  penShade.position.y = -3.85;
-  penShade.rotation.z = 0.34;
+  const handle = new T.CatmullRomCurve3(
+    [
+      [42, 66],
+      [57, 70],
+      [69, 64],
+      [72, 49],
+      [67, 33],
+      [52, 23],
+      [41, 22],
+    ].map(([x, y]) => new T.Vector3(x, y, 0)),
+  );
+  add(cup, new T.TubeGeometry(handle, 42, 4.9, 16, false), ceramic);
+  cup.rotation.y = -0.44;
+  cup.scale.setScalar(1.07);
+  add(cup, new T.CylinderGeometry(39.7, 39.7, 1.2, 80), coffee, 0, 70);
+  add(cup, new T.TorusGeometry(39, 0.72, 10, 80), mat(0x674638, 0.36), 0, 70.6).rotation.x =
+    Math.PI / 2;
+  contact(cup, 121, 121, 0, 0, true);
+  const phone = new T.Group();
+  props.add(phone);
+
+  phone.rotation.y = 0.12;
+  const metal = mat(0xb3bcc7, 0.23, 0.82),
+    back = mat(0x3d424d, 0.34, 0.32),
+    glassLens = mat(0x090f1d, 0.09, 0.56);
+  function shell(w: number, d: number, h: number, r: number, m: T.Material, y: number) {
+    const x = w / 2,
+      z = d / 2,
+      path = new T.Shape();
+    path.moveTo(-x + r, -z);
+    path.lineTo(x - r, -z);
+    path.quadraticCurveTo(x, -z, x, -z + r);
+    path.lineTo(x, z - r);
+    path.quadraticCurveTo(x, z, x - r, z);
+    path.lineTo(-x + r, z);
+    path.quadraticCurveTo(-x, z, -x, z - r);
+    path.lineTo(-x, -z + r);
+    path.quadraticCurveTo(-x, -z, -x + r, -z);
+    const edge = Math.min(0.72, h / 3);
+    const o = add(
+      phone,
+      new T.ExtrudeGeometry(path, {
+        depth: h - 2 * edge,
+        bevelSize: edge,
+        bevelThickness: edge,
+        bevelSegments: 4,
+      }),
+      m,
+      0,
+      y + edge,
+    );
+    o.rotation.x = -Math.PI / 2;
+    return o;
+  }
+  shell(151, 73, 7.6, 11, metal, 0);
+  shell(150, 72, 1.2, 11, back, 7.6);
+  const module = shell(32, 18, 1.8, 8, back, 8.8);
+  module.position.set(-50, 9.15, 21);
+  function disc(r: number, h: number, x: number, y: number, m: T.Material) {
+    add(phone, new T.CylinderGeometry(r, r, h, 48), m, x, y, 21);
+  }
+  disc(8, 2, -56, 11, metal);
+  disc(7.2, 1, -56, 12, glassLens);
+  disc(4, 0.8, -56, 12.2, mat(0x060913, 0.17));
+  disc(2.6, 0.7, -41, 10.6, mat(0xd7d4c8, 0.28));
+  add(phone, new RoundedBoxGeometry(23, 2.2, 1.5, 2, 0.55), metal, 21, 4, 37.4);
+  contact(phone, 193, 97, 0, 0);
+  const brass = metal;
   const column = new T.Group();
   scene.add(column);
-  const door = mat(0x564238),
-    trim = mat(0x816452);
+  const door = mat(0x263541),
+    trim = mat(0x425463);
   add(column, new RoundedBoxGeometry(900, 2000, 45, 1, 3), door, 780, 1000, -100);
   for (const h of [510, 1460])
     add(column, new RoundedBoxGeometry(690, 815, 26, 2, 10), trim, 780, h, -70);
@@ -202,7 +266,9 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
   note.bumpMap = bank;
   note.bumpScale = 0.32;
   finishPaper(note);
-  const geo = bundleGeometry();
+  const geo = bundleGeometry(),
+    lite = bundleGeometry(false, true);
+  geos.add(lite);
   const pageGeo = bundleGeometry(true);
   geos.add(pageGeo);
   const leaves = new T.InstancedMesh(pageGeo, note, 600);
@@ -245,8 +311,8 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     to: Tower[] = [],
     live: Tower[] = [],
     start = 0;
-  let yaw = 0.31,
-    pitch = 35 * rad,
+  let yaw = -0.62,
+    pitch = 22 * rad,
     zoom = 1,
     dyaw = yaw,
     dpitch = pitch,
@@ -263,20 +329,37 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
   function invalidate() {
     if (!dead && visible && !document.hidden && !frame) frame = requestAnimationFrame(draw);
   }
+  let duration = 620;
   function update(next: Display) {
+    const reconfigure = next.quality !== config.quality || !to.length;
+    const rearrange =
+      next.natural !== config.natural ||
+      next.single !== config.single ||
+      next.parts.length !== config.parts.length;
+    duration = rearrange ? 890 : next.focus !== config.focus ? 710 : 620;
+    if (rearrange && !reduced.matches)
+      canvas.animate([{ opacity: 0.78 }, { opacity: 1 }], { duration: 350 });
+
     const reset = next.single !== config.single;
     if (reset) {
-      dyaw = next.single ? 0.13 : 0.31;
-      dpitch = (next.single ? 10 : 35) * rad;
+      dyaw = next.single ? 0.13 : -0.62;
+      dpitch = (next.single ? 10 : 22) * rad;
       dzoom = 1;
     }
-    const changed = next.focus !== config.focus || next.parts.length !== config.parts.length;
+    const changed = next.focus !== config.focus || rearrange;
     if (changed) dzoom = 1;
     config = next;
+    if (reconfigure) quality(false);
     plan = layout(next);
-    desk.resize(next.single, plan.width, plan.depth + (plan.focus ? 760 : 0));
-    column.visible = next.single;
-    props.visible = !next.single && next.parts.length === 1;
+
+    column.visible = next.single && next.props !== false;
+    props.visible = !next.single && next.parts.length === 1 && next.props !== false;
+    phone.position.set(next.natural ? 4 : 66, 0, next.natural ? 388 : 342);
+    if (next.natural && !next.single && next.parts.length === 1) {
+      plan.height = Math.max(
+        ...naturalPiles(Math.max(next.parts[0].amount, next.goal)).map((p) => p.height),
+      );
+    }
     const mh = Math.max(2200, Math.ceil(plan.height / 500) * 500 + 100);
     if (next.single && metric !== mh) {
       metric = mh;
@@ -324,17 +407,27 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
       cash.frustumCulled = false;
       scene.add(cash);
     }
+    cash.geometry = low || need > 1250 ? lite : geo;
     let idx = 0,
       exposed = 0,
       empty = 0,
       shadowIndex = 0;
     for (const t of live) {
+      const natural = config.natural && live.length === 1 && !config.single;
       const capacity = t.cols * t.rows;
-      for (let i = 0; i < capacity; i++) {
-        const x = t.x + ((i % t.cols) - (t.cols - 1) / 2) * 159,
-          z = t.z + (Math.floor(i / t.cols) - (t.rows - 1) / 2) * 81;
-        const h = pile(t.amount, i, capacity),
-          goal = pile(t.target, i, capacity);
+      const piles = natural
+        ? naturalPiles(t.amount)
+        : live.length > 1
+          ? groupPiles(t.amount)
+          : undefined;
+      const targets = natural ? naturalPiles(t.target) : undefined;
+      for (let i = 0; i < (piles?.length ?? capacity); i++) {
+        const slot = piles?.[i];
+        const x = slot ? t.x + slot.x : t.x + ((i % t.cols) - (t.cols - 1) / 2) * 159,
+          z = slot ? t.z + slot.z : t.z + (Math.floor(i / t.cols) - (t.rows - 1) / 2) * 81,
+          angle = slot?.yaw ?? 0,
+          h = slot?.height ?? pile(t.amount, i, capacity),
+          goal = targets?.[i].height ?? pile(t.target, i, capacity);
         if (h > 0) {
           if (!shadows[shadowIndex]) {
             const copy = ao.clone();
@@ -343,24 +436,27 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
           }
           const shade = shadows[shadowIndex++];
           shade.visible = true;
-          shade.position.set(x, 0.12, z);
+          shade.position.set(x, 0.06, z);
+          shade.rotation.z = angle;
         }
         const rnd = seed(38131 + i * 317);
         for (let y = 0; y < h && idx < cash.instanceMatrix.count; y += 10) {
           const thick = Math.min(10, h - y);
           temp.position.set(x + (rnd() - 0.5) * 1.75, y + thick / 2, z + (rnd() - 0.5) * 1.6);
-          temp.rotation.y = (rnd() - 0.5) * 0.024;
+          temp.rotation.y = angle + (rnd() - 0.5) * 0.016;
           temp.scale.set(1, thick / 10, 1);
           temp.updateMatrix();
           cash.setMatrixAt(idx, temp.matrix);
           const brightness =
-            (0.81 + rnd() * 0.22) * t.dim * (0.46 + 0.54 * Math.min(1, (y + 12) / 96));
+            (0.94 + rnd() * 0.08) *
+            t.dim *
+            (0.51 + 0.49 * Math.min(1, (y + 11) / Math.min(h, 140)));
           cash.setColorAt(
             idx,
             color.setRGB(
               brightness,
-              brightness * (0.9 + rnd() * 0.14),
-              brightness * (0.93 + rnd() * 0.1),
+              brightness * (0.97 + rnd() * 0.06),
+              brightness * (0.97 + rnd() * 0.06),
             ),
           );
           if (y + 10 >= h && exposed < leaves.instanceMatrix.count) {
@@ -371,7 +467,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
         }
         if (goal > h) {
           temp.position.set(x, (h + goal) / 2, z);
-          temp.rotation.y = 0;
+          temp.rotation.y = angle;
           temp.scale.set(1, goal - h, 1);
           temp.updateMatrix();
           future.setMatrixAt(empty, temp.matrix);
@@ -383,6 +479,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
           const lines = outlines[empty++];
           lines.visible = true;
           lines.position.copy(temp.position);
+          lines.rotation.y = angle;
           lines.scale.copy(temp.scale);
         }
       }
@@ -404,14 +501,27 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     frame = 0;
     if (dead || !visible || document.hidden) return;
     const dt = Math.min(55, time - last);
-    if (mobile.matches && dt < 31 && !reduced.matches) {
+    if (
+      last &&
+      time - last > 45 &&
+      time - last < 220 &&
+      (!config.quality || config.quality === '自动') &&
+      !autoReduced
+    ) {
+      if (++slow > 12) {
+        autoReduced = true;
+        quality(true);
+        dirty = true;
+      }
+    } else if (time - last < 32) slow = Math.max(0, slow - 1);
+    if (frameLimit && dt < 31 && !reduced.matches) {
       invalidate();
       return;
     }
     last = time;
     const f = reduced.matches
       ? 1
-      : 1 - Math.pow(1 - T.MathUtils.clamp((time - start) / 620, 0, 1), 3);
+      : 1 - Math.pow(1 - T.MathUtils.clamp((time - start) / duration, 0, 1), 3);
     if (dirty || f < 1) {
       build(f);
       renderer.shadowMap.needsUpdate = true;
@@ -431,29 +541,38 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     const fixed = config.fixed || config.lock;
     const w = focused && !fixed ? 355 : plan.width,
       d = focused && !fixed ? 255 : plan.depth;
-    const height = fixed ? 160 : (focused?.height ?? plan.height);
+    const height = fixed ? (config.parts.length > 1 ? 345 : 160) : (focused?.height ?? plan.height);
     const tabletop = !config.single && config.parts.length === 1;
-    const fit = config.single
-      ? Math.max(metric * 2.04, 3200 / cam.aspect)
+    const natural = tabletop && config.natural;
+    const aspect = cam.aspect;
+    const compact = T.MathUtils.smoothstep(aspect, 0.58, 1.25);
+    const referenceHeight = fixed ? 340 : height;
+    const span = natural
+      ? Math.max(874 + 135 * (1 - compact), referenceHeight * (1.37 + 0.32 * (1 - compact)) + 395)
       : Math.max(
-          tabletop ? Math.max(1410, 2010 / cam.aspect) : 200,
-          ((w * 0.93 + d * 0.5) * 2.23) / cam.aspect,
-          (d * 0.52 + w * 0.27 + Math.max(100, height) * 0.79) * 2.42,
+          550,
+          ((w * 0.93 + d * 0.54) * (tabletop ? 1.07 : 0.965)) / aspect,
+          (d * 0.52 + w * 0.3 + Math.max(100, height) * 0.87) * 1.72,
         );
+    const fit = config.single
+      ? Math.max(metric * 3.25, 4600 / aspect)
+      : span / (2 * Math.tan((cam.fov * rad) / 2));
     const y = config.single
       ? metric * 0.48
-      : tabletop
-        ? Math.max(-48, height * 0.55 - 104) +
-          Math.min(1, Math.max(0, zoom - 1)) * Math.min(130, 55 + height * 0.64)
-        : height * 0.45;
-    const occupied = tabletop ? Math.min(20, Math.ceil(config.parts[0].amount / 1e6)) : 0;
-    const shift = occupied && occupied < 20 ? T.MathUtils.smoothstep(zoom, 1, 2) : 0;
-    const center = config.single ? 407 : (Math.min(4, occupied) - 4) * 79.5 * shift,
-      z = focused?.z ?? (Math.ceil(occupied / 4) - 5) * 40.5 * shift;
+      : natural
+        ? referenceHeight * (0.286 - 0.09 * compact) + Math.max(0, referenceHeight - 350) * 0.18
+        : height * 0.4;
+    const center = config.single ? 407 : natural ? 12 : 0,
+      z = focused?.z ?? 0;
     const minDist = config.single
       ? 460
       : Math.max(300, (Math.max(0, (focused?.height ?? plan.height) - y) + 28) / Math.sin(pitch));
     const target = Math.max(minDist, fit / zoom);
+    const far = Math.max(50000, Math.ceil((target * 4) / 10000) * 10000);
+    if (far !== cam.far) {
+      cam.far = far;
+      cam.updateProjectionMatrix();
+    }
     if (!dist) {
       dist = target;
       ty = y;
@@ -470,7 +589,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
       tz + dist * Math.cos(yaw) * Math.cos(pitch),
     );
     cam.lookAt(tx, ty, tz);
-    if (optics && tabletop && !mobile.matches) optics.draw(scene, dist, zoom);
+    if (optics && tabletop) optics.draw(scene, dist, zoom);
     else renderer.render(scene, cam);
     if (moving) invalidate();
   }
@@ -533,7 +652,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
       lastTap = e.timeStamp;
       tapPoint.copy(origin);
     }
-    if (config.parts.length < 2) return;
+
     const rect = canvas.getBoundingClientRect();
     ray.setFromCamera(
       new T.Vector2(
@@ -551,8 +670,8 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     invalidate();
   });
   function reset() {
-    dyaw = config.single ? 0.13 : 0.31;
-    dpitch = (config.single ? 10 : 35) * rad;
+    dyaw = config.single ? 0.13 : -0.62;
+    dpitch = (config.single ? 10 : 22) * rad;
     dzoom = 1;
     invalidate();
   }
@@ -570,9 +689,9 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     cam.updateProjectionMatrix();
     renderer.setPixelRatio(
       Math.min(
-        Math.max(1.25, devicePixelRatio),
-        mobile.matches ? 1.4 : 1.7,
-        Math.sqrt(1900000 / (w * h)),
+        low ? 1 : Math.max(1.25, devicePixelRatio),
+        high ? 2 : 1.4,
+        Math.sqrt((low ? 790000 : 1900000) / (w * h)),
       ),
     );
     renderer.setSize(w, h, false);
@@ -586,6 +705,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
   });
   vis.observe(canvas);
   document.addEventListener('visibilitychange', invalidate, { signal: ctl.signal });
+  mobile.addEventListener('change', () => quality(false), { signal: ctl.signal });
   update(initial);
   resize();
   return {
@@ -594,9 +714,9 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
       update(next);
     },
     inspect() {
-      dyaw = 0.54;
-      dpitch = 0.435;
-      dzoom = 2.68;
+      dyaw = -0.72;
+      dpitch = 0.54;
+      dzoom = 2.25;
       invalidate();
     },
     reset,

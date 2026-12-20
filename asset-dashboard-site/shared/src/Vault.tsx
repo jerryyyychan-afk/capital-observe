@@ -4,6 +4,8 @@ import {
   Minimize2,
   RotateCcw,
   ZoomIn,
+  SlidersHorizontal,
+  X,
   ChevronLeft,
   ChevronRight,
   Play,
@@ -44,16 +46,13 @@ type Engine = ReturnType<typeof import('./vaultScene').mount>;
 function Stage({
   display,
   select,
-  full,
-  toggle,
+  engine,
 }: {
   display: Display;
   select: (s: string) => void;
-  full: boolean;
-  toggle: () => void;
+  engine: React.RefObject<Engine | null>;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
-    engine = useRef<Engine | null>(null),
     latest = useRef(display);
   const [failed, fail] = useState(false),
     [ready, setReady] = useState(false);
@@ -97,7 +96,7 @@ function Stage({
       engine.current = null;
     };
   }, [fallback, select]);
-  const tabletop = !display.single && display.parts.length === 1 && !fallback;
+
   const max = Math.max(1, display.goal, ...display.parts.map((t) => t.amount));
   return (
     <div className="wv-stage">
@@ -123,36 +122,6 @@ function Stage({
           {!ready && <span className="wv-wait">正在准备桌面…</span>}
         </>
       )}
-      {tabletop && (
-        <span className="wv-scale" title="按实物纸叠底面积计算，不计间隙">
-          桌面 {DESK.width / 10} × {DESK.depth / 10} cm <i />
-          纸叠占地 {(deskShare(display.parts[0].amount) * 100).toFixed(1)}%
-        </span>
-      )}
-      <div className="wv-tools">
-        {tabletop && (
-          <button title="近看纸张" aria-label="近看纸张" onClick={() => engine.current?.inspect()}>
-            <ZoomIn size={16} />
-          </button>
-        )}
-        {!fallback && (
-          <button title="重置镜头" aria-label="重置镜头" onClick={() => engine.current?.reset()}>
-            <RotateCcw size={16} />
-          </button>
-        )}
-        <button
-          aria-label={full ? '退出全屏' : '全屏查看'}
-          title={full ? '退出全屏' : '全屏查看'}
-          onClick={toggle}
-        >
-          {full ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
-        </button>
-      </div>
-      {!fallback && (
-        <span className="wv-caption">
-          {display.single ? '房门高度 2 m · 刻度单位 m' : '拖动旋转 · 滚轮或双指缩放 · 双击复位'}
-        </span>
-      )}
     </div>
   );
 }
@@ -173,7 +142,11 @@ export function Vault({
   const [mode, setMode] = useState(trial || goalOnly ? modes[3] : modes[0]),
     [scope, setScope] = useState(scopes[0]),
     [group, groupBy] = useState('三大类'),
-    [arrange, layout] = useState('桌面'),
+    [arrange, layout] = useState('自然堆叠'),
+    [panel, popup] = useState(''),
+    [detail, expand] = useState(false),
+    [props, showProps] = useState(true),
+    [quality, renderQuality] = useState<NonNullable<Display['quality']>>('自动'),
     [scale, setScale] = useState('自适应');
   const [focus, select] = useState(''),
     [date, setDate] = useState(''),
@@ -183,11 +156,16 @@ export function Vault({
     [range, changeRange] = useState(0),
     [baseline, compare] = useState(false),
     [shown, show] = useState('实际');
+  const engine = useRef<Engine | null>(null);
+  const hit = React.useCallback((id: string) => {
+    if (id === 'all') popup('资产详情');
+    else select(id);
+  }, []);
   const host = useRef<HTMLDialogElement>(null);
   const timeline = mode === modes[2],
     target = mode === modes[3],
     breakdown = mode === modes[1],
-    single = mode === modes[0] && arrange === '单列';
+    single = mode === modes[0] && arrange === '单列高度';
   const history = useMemo(
     () => historyRange(state.snapshots, timeline ? range : 0),
     [range, timeline, state],
@@ -217,6 +195,9 @@ export function Vault({
     return {
       parts,
       focus: parts.length > 1 ? focus : '',
+      natural: arrange === '自然堆叠' && parts.length === 1,
+      props,
+      quality,
       fixed: scale === '固定尺度',
       single,
       goal: target ? goal : 0,
@@ -224,6 +205,9 @@ export function Vault({
     };
   }, [
     value,
+    arrange,
+    props,
+    quality,
     b,
     group,
     focus,
@@ -247,14 +231,20 @@ export function Vault({
       return;
     }
     let timer: number | undefined;
+    let visible = false;
     const manage = () => {
       clearTimeout(timer);
-      if (!document.hidden)
+      if (visible && !document.hidden)
         timer = window.setTimeout(() => setDate(history[idx + 1].date), 1600 / speed);
     };
-    manage();
+    const observer = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      manage();
+    });
+    observer.observe(host.current!);
     document.addEventListener('visibilitychange', manage);
     return () => {
+      observer.disconnect();
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', manage);
     };
@@ -278,228 +268,406 @@ export function Vault({
     play(false);
     setDate(history[i].date);
   }
+  const summary = active?.amount ?? value;
+  const info = (
+    <div className="wv-info">
+      <span>
+        {metrics.full} 整叠 · 余 {cash(metrics.rest)}
+      </span>
+      <span>
+        约 {Math.round(metrics.notes).toLocaleString('zh-CN')} 张 · 单列{' '}
+        {(metrics.height / 1000).toFixed(3)} m
+      </span>
+      <span>
+        {metrics.kg.toFixed(2)} kg · {metrics.litres.toFixed(2)} L
+      </span>
+      {!single && display.parts.length === 1 && (
+        <span>
+          按 {DESK.width / 10} × {DESK.depth / 10} cm 桌面折算，纸叠占地{' '}
+          {(deskShare(value, display.natural) * 100).toFixed(1)}%（不计间隙）
+        </span>
+      )}
+    </div>
+  );
+  const dateLabel = s.date.replaceAll('-', '.');
+  const closePanel = () => popup('');
+  function changeMode(v: string) {
+    setMode(v);
+    play(false);
+    select('');
+  }
+  const scrollToDate = (node: HTMLButtonElement | null) => {
+    if (node && node.parentElement)
+      node.parentElement.scrollTop = node.offsetTop - node.parentElement.clientHeight / 2;
+  };
   return (
     <dialog
       ref={host}
       open
       aria-label="私人金库"
       className={'wv-vault' + (full ? ' wv-full' : '')}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && panel) {
+          e.preventDefault();
+          closePanel();
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault();
-        open(false);
+        if (panel) closePanel();
+        else open(false);
       }}
     >
-      <div className="wv-head">
-        <h2>
-          <Box size={19} /> 私人金库
-        </h2>
-        {goalOnly ? (
-          <small>目标建设 · {s.date}</small>
-        ) : !trial ? (
-          <Choices
-            label="金库模式"
-            values={modes}
-            value={mode}
-            pick={(v) => {
-              setMode(v);
-              select('');
-              play(false);
-            }}
-          />
-        ) : (
-          <Choices
-            label="模拟对照"
-            values={['实际', '建仓后', '压力后']}
-            value={shown}
-            pick={(v) => {
-              show(v);
-              setScope(scopes[0]);
-            }}
-          />
-        )}
-      </div>
-      <div className="wv-row">
-        {!simulated && (
-          <Choices
-            label="资产范围"
-            values={scopes}
-            value={scope}
-            pick={(v) => {
-              setScope(v);
-              select('');
-            }}
-          />
-        )}
-        {breakdown && (
-          <Choices
-            label="拆分层级"
-            values={['全部', '三大类', '子类']}
-            value={group}
-            pick={(v) => {
-              groupBy(v);
-              select('');
-            }}
-          />
-        )}
-        {mode === modes[0] && (
-          <Choices label="堆放方式" values={['桌面', '单列']} value={arrange} pick={layout} />
-        )}
-        {!trial && !goalOnly && !timeline && (
-          <select aria-label="快照日期" value={s.date} onChange={(e) => setDate(e.target.value)}>
-            {history.map((h) => (
-              <option key={h.date}>{h.date}</option>
-            ))}
-          </select>
-        )}
-        {!trial && !goalOnly && (
-          <Choices label="镜头尺度" values={['自适应', '固定尺度']} value={scale} pick={setScale} />
-        )}
-        {simulated && (
-          <span>
-            模拟总金融资产 · {shown} · {s.date}
-          </span>
-        )}
-      </div>
-      <div className="wv-readout">
-        <div>
-          <small>
-            {active
-              ? active.name + ' · ' + percent(active.amount, value)
-              : timeline
-                ? s.date
-                : scope}
-          </small>
-          <strong>{cash(active?.amount ?? value)}</strong>
-        </div>
-        <div>
-          <small>约 {Math.round(metrics.notes).toLocaleString('zh-CN')} 张百元纸币</small>
-          <span>
-            {metrics.full} 叠{metrics.rest > 0 ? ' + ' + cash(metrics.rest) : ''}
-          </span>
-        </div>
-        <div>
-          <small>估算重量 · 体积</small>
-          <span>
-            {metrics.kg.toFixed(2)} kg · {metrics.litres.toFixed(2)} L
-          </span>
-        </div>
-        <div>
-          <small>单列高度</small>
-          <span>{(metrics.height / 1000).toFixed(3)} m</span>
-        </div>
-      </div>
-      <Stage display={display} select={select} full={full} toggle={() => open(!full)} />
-      {display.parts.length > 1 && (
-        <div className="wv-strip" aria-label="资产选择">
-          <button aria-pressed={!focus} onClick={() => select('')}>
-            全部资产
-          </button>
-          {display.parts.map((p) => (
-            <button
-              key={p.id}
-              aria-pressed={focus === p.id}
-              onClick={() => select(focus === p.id ? '' : p.id)}
-            >
-              {p.name} <span>{cash(p.amount)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      {breakdown && group === '子类' && !b.known && (
-        <small>
-          {b.invalid
-            ? '沪深 300 补充金额高于所属分类，未拆分。'
-            : '未单列沪深 300，保留板块基金原金额。'}
-        </small>
-      )}
-      {target && (
-        <div className="wv-row">
-          <b>目标 {cash(goal)}</b>
-          <span>已建设 {percent(value, goal)}</span>
-          <span>
-            {value > goal ? '超额 ' : '待建设 '}
-            {cash(Math.abs(goal - value))}
-          </span>
-          <small>线框表示待建设部分</small>
-        </div>
-      )}
-      {timeline && (
-        <>
-          <div className="wv-track">
-            <button aria-label="上一期" disabled={!idx} onClick={() => seek(idx - 1)}>
-              <ChevronLeft size={18} />
-            </button>
-            <button
-              aria-label={playing ? '暂停' : idx === last ? '重播' : '播放'}
-              onClick={() => {
-                if (!playing && idx === last) setDate(history[0].date);
-                play(!playing);
-              }}
-              disabled={!last}
-            >
-              {playing ? <Pause size={16} /> : <Play size={16} />}
-            </button>
-            <input
-              aria-label="历史时间轴"
-              type="range"
-              min={0}
-              max={last}
-              value={idx}
-              onChange={(e) => seek(+e.target.value)}
-            />
-            <button aria-label="下一期" disabled={idx === last} onClick={() => seek(idx + 1)}>
-              <ChevronRight size={18} />
-            </button>
-            <select aria-label="播放速度" value={speed} onChange={(e) => setSpeed(+e.target.value)}>
-              {[0.5, 1, 1.5, 2].map((v) => (
-                <option key={v} value={v}>
-                  {v}×
-                </option>
-              ))}
-            </select>
+      <Stage display={display} select={hit} engine={engine} />
+      <div className="wv-overlay" inert={!!panel}>
+        <div className="wv-top">
+          <div className="wv-title">
+            <Box strokeWidth={1.35} />
+            私人金库
           </div>
-          <div className="wv-row">
-            <Choices
-              label="时间范围"
-              values={ranges}
-              value={ranges[durations.indexOf(range)]}
-              pick={(v) => {
-                changeRange(durations[ranges.indexOf(v)]);
-                play(false);
-                setDate('');
-                select('');
-              }}
-            />
-            <label className="wv-check">
-              <input
-                type="checkbox"
-                checked={baseline}
-                onChange={(e) => {
-                  compare(e.target.checked);
+          <strong
+            className="wv-money"
+            key={summary}
+            style={summary >= 10000000000 ? { fontSize: 'var(--font-title)' } : undefined}
+          >
+            {cash(summary)}
+          </strong>
+          <div className="wv-units">
+            约 {Math.round(summary / 1e6).toLocaleString('zh-CN')} 叠　·　{metrics.kg.toFixed(1)}{' '}
+            kg　·　{metrics.litres.toFixed(1)} L
+          </div>
+          {active ? (
+            <button className="wv-tag" onClick={() => select('')}>
+              {active.name} · {percent(active.amount, value)} <X size={13} />
+            </button>
+          ) : (
+            (simulated || fire || single) && (
+              <div className="wv-tag">
+                {simulated ? shown : scope}
+                {single ? ' · 房门 2 m' : ''}
+              </div>
+            )
+          )}
+        </div>
+        <button
+          className="wv-settings"
+          title="金库设置"
+          aria-label="金库设置"
+          onClick={() => {
+            popup('金库设置');
+            play(false);
+          }}
+        >
+          <SlidersHorizontal strokeWidth={1.65} size={22} />
+        </button>
+        <div className="wv-bottom">
+          {breakdown && (
+            <div className="wv-extra">
+              <Choices
+                label="拆分层级"
+                values={['全部', '三大类', '子类']}
+                value={group}
+                pick={(v) => {
+                  groupBy(v);
                   select('');
                 }}
               />
-              固定起点对比
-            </label>
-          </div>
-          <div className="wv-row">
-            <span>
-              {s.date} · {cash(b.all)} · {idx ? '较上期 ' + signed(delta) : '区间起点'}
-            </span>
-            {baseline && (
-              <span>
-                较 {history[0].date} {signed(value - start)}
-              </span>
-            )}
-            <small>余额变化含资金进出，不等同于投资损益。</small>
-          </div>
-          {s.note && (
-            <details>
-              <summary>当期备注</summary>
-              <p>{s.note}</p>
-            </details>
+              {display.parts.length > 1 && (
+                <div className="wv-strip" aria-label="资产选择">
+                  <button aria-pressed={!focus} onClick={() => select('')}>
+                    全部资产
+                  </button>
+                  {display.parts.map((p) => (
+                    <button
+                      key={p.id}
+                      aria-pressed={focus === p.id}
+                      onClick={() => select(focus === p.id ? '' : p.id)}
+                    >
+                      {p.name}
+                      <span>{cash(p.amount)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {group === '子类' && !b.known && (
+                <small>
+                  {b.invalid
+                    ? '补充金额超出板块基金，暂未拆分。'
+                    : '沪深 300 未单列，保留板块基金原金额。'}
+                </small>
+              )}
+            </div>
           )}
-        </>
+          {timeline && (
+            <div className="wv-extra">
+              <div className="wv-run">
+                <button
+                  onClick={() => {
+                    popup('回放选项');
+                    play(false);
+                  }}
+                >
+                  {ranges[durations.indexOf(range)]} · {speed}×
+                </button>
+                <span>
+                  {baseline
+                    ? '较起点 ' + signed(value - start)
+                    : idx
+                      ? '较上期 ' + signed(delta)
+                      : '区间起点'}
+                </span>
+                {s.note && (
+                  <button
+                    onClick={() => {
+                      play(false);
+                      popup('当期备注');
+                    }}
+                  >
+                    备注
+                  </button>
+                )}
+              </div>
+              <div className="wv-track">
+                <button
+                  aria-label={playing ? '暂停' : idx === last ? '重播' : '播放'}
+                  onClick={() => {
+                    if (!playing && idx === last) setDate(history[0].date);
+                    play(!playing);
+                  }}
+                  disabled={!last}
+                >
+                  {playing ? <Pause size={16} /> : <Play size={16} />}
+                </button>
+                <input
+                  aria-label="历史时间轴"
+                  type="range"
+                  min={0}
+                  max={last}
+                  value={idx}
+                  onChange={(e) => seek(+e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+          {target && (
+            <div className="wv-extra wv-progress">
+              <span>
+                目标 {cash(goal)} · {percent(value, goal)}
+              </span>
+              <span>
+                {value > goal ? '超额 ' : '待建设 '}
+                {cash(Math.abs(goal - value))}
+              </span>
+            </div>
+          )}
+          {trial ? (
+            <Choices
+              label="模拟对照"
+              values={['实际', '建仓后', '压力后']}
+              value={shown}
+              pick={(v) => {
+                show(v);
+                setScope(scopes[0]);
+              }}
+            />
+          ) : goalOnly ? (
+            <span>{dateLabel} · 目标建设</span>
+          ) : (
+            <>
+              <div className="wv-date">
+                <button aria-label="上一期" disabled={!idx} onClick={() => seek(idx - 1)}>
+                  <ChevronLeft />
+                </button>
+                <button
+                  aria-label="选择历史日期"
+                  onClick={() => {
+                    play(false);
+                    popup('选择历史日期');
+                  }}
+                >
+                  {dateLabel}
+                </button>
+                <button aria-label="下一期" disabled={idx === last} onClick={() => seek(idx + 1)}>
+                  <ChevronRight />
+                </button>
+              </div>
+              <Choices label="金库模式" values={modes} value={mode} pick={changeMode} />
+            </>
+          )}
+        </div>
+      </div>
+      {panel && (
+        <div
+          className="wv-scrim"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closePanel();
+          }}
+        >
+          <section className="wv-sheet" role="dialog" aria-label={panel}>
+            <div className="wv-head">
+              <h2>{panel}</h2>
+              <button autoFocus aria-label="关闭面板" onClick={closePanel}>
+                <X size={18} />
+              </button>
+            </div>
+            {panel === '金库设置' && (
+              <>
+                {!simulated && (
+                  <div>
+                    资产口径
+                    <Choices
+                      label="资产口径"
+                      values={scopes}
+                      value={scope}
+                      pick={(v) => {
+                        setScope(v);
+                        select('');
+                      }}
+                    />
+                  </div>
+                )}
+                {!timeline && (!breakdown || group === '全部') && (
+                  <div>
+                    现金布局
+                    <Choices
+                      label="现金布局"
+                      values={
+                        mode === modes[0]
+                          ? ['自然堆叠', '整齐码放', '单列高度']
+                          : ['自然堆叠', '整齐码放']
+                      }
+                      value={display.natural ? '自然堆叠' : single ? '单列高度' : '整齐码放'}
+                      pick={layout}
+                    />
+                  </div>
+                )}
+                <div>
+                  镜头模式
+                  <Choices
+                    label="镜头模式"
+                    values={['自适应', '固定尺度']}
+                    value={scale}
+                    pick={setScale}
+                  />
+                </div>
+                <div>
+                  场景参照物
+                  <Choices
+                    label="场景参照物"
+                    values={['显示', '隐藏']}
+                    value={props ? '显示' : '隐藏'}
+                    pick={(v) => showProps(v === '显示')}
+                  />
+                </div>
+                <div>
+                  渲染质量
+                  <Choices
+                    label="渲染质量"
+                    values={['自动', '高', '性能优先']}
+                    value={quality}
+                    pick={(v) => renderQuality(v as typeof quality)}
+                  />
+                </div>
+                <button aria-expanded={detail} onClick={() => expand(!detail)}>
+                  详细物理指标 · {detail ? '收起' : '展开'}
+                </button>
+                {detail && info}
+                {timeline && <button onClick={() => popup('回放选项')}>回放选项</button>}
+                <div className="wv-shortcuts">
+                  <button
+                    onClick={() => {
+                      engine.current?.reset();
+                      closePanel();
+                    }}
+                  >
+                    <RotateCcw size={16} />
+                    恢复视角
+                  </button>
+                  {!single && (
+                    <button
+                      onClick={() => {
+                        engine.current?.inspect();
+                        closePanel();
+                      }}
+                    >
+                      <ZoomIn size={16} />
+                      近看纸张
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      open(!full);
+                      closePanel();
+                    }}
+                  >
+                    {full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                    {full ? '退出全屏' : '全屏查看'}
+                  </button>
+                </div>
+                <small>拖动旋转，双指或滚轮缩放，双击复位。点击现金查看详情。</small>
+              </>
+            )}
+            {panel === '选择历史日期' && (
+              <div className="wv-picker">
+                {history.map((item, i) => (
+                  <button
+                    key={item.date}
+                    aria-pressed={idx === i}
+                    ref={idx === i ? scrollToDate : undefined}
+                    onClick={() => {
+                      seek(i);
+                      closePanel();
+                    }}
+                  >
+                    {item.date.replaceAll('-', '.')}
+                  </button>
+                ))}
+              </div>
+            )}
+            {panel === '回放选项' && (
+              <>
+                <Choices
+                  label="时间范围"
+                  values={ranges}
+                  value={ranges[durations.indexOf(range)]}
+                  pick={(v) => {
+                    changeRange(durations[ranges.indexOf(v)]);
+                    setDate('');
+                    select('');
+                  }}
+                />
+                <Choices
+                  label="播放速度"
+                  values={['0.5×', '1×', '1.5×', '2×']}
+                  value={speed + '×'}
+                  pick={(v) => setSpeed(parseFloat(v))}
+                />
+                <label className="wv-check">
+                  <input
+                    type="checkbox"
+                    checked={baseline}
+                    onChange={(e) => {
+                      compare(e.target.checked);
+                      select('');
+                    }}
+                  />
+                  固定起点对比
+                </label>
+                <small>余额变化含资金进出，不等同于投资损益。</small>
+              </>
+            )}
+            {panel === '当期备注' && <p>{s.note}</p>}
+            {panel === '资产详情' && (
+              <>
+                <span>
+                  {simulated ? shown : scope} · {dateLabel}
+                </span>
+                <b>{cash(summary)}</b>
+                {info}
+              </>
+            )}
+          </section>
+        </div>
       )}
     </dialog>
   );

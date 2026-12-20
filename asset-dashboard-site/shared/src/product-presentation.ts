@@ -3,7 +3,7 @@ export const presentation = {
   "sourceHashes": {
     "src/App.tsx": "a1d9b0b28dca707d54dc81a0d256172ec14c1dde04a95a06bb5fbad481bd1cdc",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
-    "src/Vault.tsx": "a6fd73431685f6cd73b7f61b07b37679569e67bfa6d80c742e071c67eebc631f",
+    "src/Vault.tsx": "0c5c21ed8c786417f16fcf491b0d12c0c9ff77697eecb23ffef025693cf51187",
     "src/Blueprint.tsx": "2e14c9ff96bf3ee2d4a0f2ce3c5c59dc864852b1a027bc6a2be28d792eb8215c"
   },
   "components": {
@@ -856,81 +856,54 @@ export const presentation = {
         "等值体量 · 二维视图",
         "·",
         "目标",
-        "正在准备桌面…",
-        "桌面",
-        "×",
-        "cm",
-        "纸叠占地",
-        "%"
+        "正在准备桌面…"
       ],
       "attributes": [
         {
           "name": "aria-label",
           "source": "\"等值百元纸币三维场景，拖动旋转，滚轮或双指缩放，双击复位\"",
           "dynamic": false
-        },
-        {
-          "name": "title",
-          "source": "\"按实物纸叠底面积计算，不计间隙\"",
-          "dynamic": false
-        },
-        {
-          "name": "title",
-          "source": "\"近看纸张\"",
-          "dynamic": false
-        },
-        {
-          "name": "aria-label",
-          "source": "\"近看纸张\"",
-          "dynamic": false
-        },
-        {
-          "name": "title",
-          "source": "\"重置镜头\"",
-          "dynamic": false
-        },
-        {
-          "name": "aria-label",
-          "source": "\"重置镜头\"",
-          "dynamic": false
-        },
-        {
-          "name": "aria-label",
-          "source": "{full ? '退出全屏' : '全屏查看'}",
-          "dynamic": true
-        },
-        {
-          "name": "title",
-          "source": "{full ? '退出全屏' : '全屏查看'}",
-          "dynamic": true
         }
       ]
     },
     "Vault": {
       "text": [
-        "私人金库",
-        "目标建设 ·",
-        "模拟总金融资产 ·",
-        "·",
+        "整叠 · 余",
         "约",
-        "张百元纸币",
-        "叠",
-        "估算重量 · 体积",
+        "张 · 单列",
+        "m",
         "kg ·",
         "L",
-        "单列高度",
-        "m",
-        "全部资产",
-        "目标",
-        "已建设",
-        "线框表示待建设部分",
+        "按",
         "×",
+        "cm 桌面折算，纸叠占地",
+        "%（不计间隙）",
+        "私人金库",
+        "约",
+        "叠 ·",
+        "kg ·",
+        "L",
+        "·",
+        "全部资产",
+        "·",
+        "×",
+        "备注",
+        "目标",
+        "·",
+        "· 目标建设",
+        "资产口径",
+        "现金布局",
+        "镜头模式",
+        "场景参照物",
+        "渲染质量",
+        "详细物理指标 ·",
+        "回放选项",
+        "恢复视角",
+        "近看纸张",
+        "拖动旋转，双指或滚轮缩放，双击复位。点击现金查看详情。",
         "固定起点对比",
-        "·",
-        "·",
-        "较",
         "余额变化含资金进出，不等同于投资损益。",
-        "当期备注"
+        "·"
       ],
       "attributes": [
         {
@@ -939,18 +912,13 @@ export const presentation = {
           "dynamic": false
         },
         {
-          "name": "label",
-          "source": "\"金库模式\"",
+          "name": "title",
+          "source": "\"金库设置\"",
           "dynamic": false
         },
         {
-          "name": "label",
-          "source": "\"模拟对照\"",
-          "dynamic": false
-        },
-        {
-          "name": "label",
-          "source": "\"资产范围\"",
+          "name": "aria-label",
+          "source": "\"金库设置\"",
           "dynamic": false
         },
         {
@@ -959,28 +927,8 @@ export const presentation = {
           "dynamic": false
         },
         {
-          "name": "label",
-          "source": "\"堆放方式\"",
-          "dynamic": false
-        },
-        {
-          "name": "aria-label",
-          "source": "\"快照日期\"",
-          "dynamic": false
-        },
-        {
-          "name": "label",
-          "source": "\"镜头尺度\"",
-          "dynamic": false
-        },
-        {
           "name": "aria-label",
           "source": "\"资产选择\"",
-          "dynamic": false
-        },
-        {
-          "name": "aria-label",
-          "source": "\"上一期\"",
           "dynamic": false
         },
         {
@@ -994,23 +942,82 @@ export const presentation = {
           "dynamic": false
         },
         {
+          "name": "label",
+          "source": "\"模拟对照\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"上一期\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"选择历史日期\"",
+          "dynamic": false
+        },
+        {
           "name": "aria-label",
           "source": "\"下一期\"",
           "dynamic": false
         },
         {
+          "name": "label",
+          "source": "\"金库模式\"",
+          "dynamic": false
+        },
+        {
           "name": "aria-label",
-          "source": "\"播放速度\"",
+          "source": "{panel}",
+          "dynamic": true
+        },
+        {
+          "name": "aria-label",
+          "source": "\"关闭面板\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"资产口径\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"现金布局\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"镜头模式\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"场景参照物\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"渲染质量\"",
           "dynamic": false
         },
         {
           "name": "label",
           "source": "\"时间范围\"",
           "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"播放速度\"",
+          "dynamic": false
         }
       ]
     },
     "seek": {
+      "text": [],
+      "attributes": []
+    },
+    "changeMode": {
       "text": [],
       "attributes": []
     },

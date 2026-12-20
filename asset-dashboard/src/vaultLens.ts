@@ -56,10 +56,11 @@ export function lens(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
   return {
     draw(scene: T.Scene, dist: number, zoom: number) {
       const { width: w, height: h } = renderer.domElement;
+      uniforms.range.value.set(camera.near, camera.far);
       target.setSize(w, h);
       uniforms.pixel.value.set(1 / w, 1 / h);
-      uniforms.focus.value = dist - Math.min(140, dist * 0.225);
-      uniforms.aperture.value = Math.min(4.4, 2.3 * zoom ** 0.7) * renderer.getPixelRatio();
+      uniforms.focus.value = dist - Math.min(80, dist * 0.13);
+      uniforms.aperture.value = Math.min(2.8, 1.5 * zoom ** 0.7) * renderer.getPixelRatio();
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);

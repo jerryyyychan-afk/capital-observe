@@ -15,7 +15,7 @@ export function paper() {
   const g = surface(1536, 1536),
     rand = seed(513);
   const grad = g.createLinearGradient(0, 0, 1450, 760);
-  ['#e8878b', '#ffc9bb', '#eb8791', '#faceaf', '#d55267'].forEach((c, i) =>
+  ['#eaa8b0', '#f0dada', '#e8a9b6', '#ebc3cd', '#ca7280'].forEach((c, i) =>
     grad.addColorStop(i / 4, c),
   );
   g.fillStyle = grad;
@@ -35,7 +35,7 @@ export function paper() {
         j * 8,
         i * 4 + 18 * Math.sin(j * 0.14 + i * 0.12) + 6 * Math.cos(i * 0.07 - j * 0.32),
       ]),
-      '#b2254c66',
+      '#a12d484b',
       1.2,
     );
   for (let i = 0; i < 22; i++) {
@@ -61,18 +61,18 @@ export function paper() {
       );
   }
   rosette(1190, 350, 328, 17);
-  rosette(298, 467, 226, 12);
+  rosette(320, 556, 274, 12);
   rosette(598, 319, 153, 21);
   // An etched mountain landscape, moon and concentric contour lines.
   g.fillStyle = '#fff0cc';
   g.beginPath();
-  g.arc(1224, 258, 93, 0, 7);
+  g.arc(1224, 258, 24, 0, 7);
   g.fill();
   for (let k = 0; k < 6; k++) {
     const ridge = series(236, (i) => [
       810 + i * 2.94,
-      409 +
-        k * 49 -
+      316 +
+        k * 71 -
         107 * Math.sin(i * 0.022) ** 2 +
         40 * Math.cos(i * 0.037 + 3 * k) +
         22 * Math.sin(i * 0.096 + k) +
@@ -83,7 +83,7 @@ export function paper() {
     ridge.forEach(([x, y]) => g.lineTo(x, y));
     g.lineTo(1501, 713);
     g.lineTo(810, 713);
-    g.fillStyle = ['#df7981', '#ba5363', '#ea9192', '#bf394f', '#d84b63', '#a52747'][k];
+    g.fillStyle = ['#ce8e9b', '#a84f60', '#bd7885', '#92384a', '#a14a5a', '#772f43'][k];
     g.fill();
     for (let j = 0; j < 18; j++)
       line(
@@ -106,21 +106,49 @@ export function paper() {
   };
   print('100', 82, 254, 244, '#fff0db');
   print('100', 77, 247, 244, '#aa1734');
-  print('壹 佰', 157, 512, 111, '#9e183e', 'serif');
-  print('资本观察', 480, 151, 71, '#9e1b39', 'serif');
+  for (let i = 0; i < 52; i++) {
+    const x = 875 + rand() * 573,
+      y = 606 + Math.sin(x / 64) * 44 + rand() * 78,
+      h = 18 + rand() * 100;
+    line(
+      [
+        [x, y],
+        [x, y - h],
+      ],
+      '#601c33',
+      2,
+    );
+    for (let j = 0; j < 9; j++) {
+      const y0 = y - h + (j * h) / 12,
+        w = 2 + j * 1.9;
+      line(
+        [
+          [x - w, y0 + 8],
+          [x, y0],
+          [x + w, y0 + 8],
+        ],
+        '#631d33c7',
+        3,
+      );
+    }
+  }
   print('C A P I T A L    O B S E R V E R', 100, 691, 26, '#8c2137', 'serif');
-  print('100', 1180, 688, 164, '#ffe8ce');
+
   print('示意券  ·  非流通', 858, 677, 31, '#ffe1c5', 'serif');
   // Fine exposed cut edges with irregular gatherings and faint traces of ink.
   for (const top of [782, 902]) {
-    g.fillStyle = '#e5d4c6';
+    g.fillStyle = '#d8b0b6';
     g.fillRect(0, top, 1536, 120);
     for (let i = 0; i < 110; i++) {
       const y = top + i,
         value = rand();
       line(
         series(50, (j) => [j * 32, y + Math.sin(i * 0.15 + j * 0.11) * 1.8 + rand() * 0.55]),
-        value < 0.16 ? '#89525a9a' : value < 0.4 ? '#b89681b0' : '#fff9eaec',
+        value < (top === 782 ? 0.24 : 0.13)
+          ? '#632134da'
+          : value < (top === 782 ? 0.55 : 0.34)
+            ? '#ae7080c9'
+            : '#fff8f0e1',
         0.65 + rand() * 0.65,
       );
       for (let j = 0; j < 8; j++) {
@@ -152,32 +180,16 @@ export function paper() {
     g.fillStyle = d;
     g.fillRect(0, top, 1536, 120);
   }
-  // Warm cotton stock, engraved rules and a two-colour counting stamp on the wrapper.
-  g.fillStyle = '#fffaed';
+  g.fillStyle = '#dbdce0';
   g.fillRect(0, 1030, 1536, 506);
-  for (const y of [1150, 1409]) {
-    g.fillStyle = '#53778a';
-    g.fillRect(0, y, 1536, 5);
-    g.fillStyle = '#7b97a2';
-    g.fillRect(0, y + 10, 1536, 2);
-  }
-  for (let i = 0; i < 27; i++) {
+  for (let i = 0; i < 140; i++) {
+    const x = rand() * 1536;
     line(
-      series(241, (j) => [j * 6.4, 1280 + 88 * Math.sin(j * 0.2 + i * 0.2) * Math.sin(j * 0.047)]),
-      '#7794a63d',
-      1.6,
+      series(34, (j) => [x + 4 * Math.sin(j * 0.51 + i), 1040 + j * 14]),
+      i % 2 ? '#686a7614' : '#fffffb2c',
+      rand() * 8,
     );
   }
-  print('10 000', 520, 1329, 137, '#425f72', 'Georgia');
-  print('CAPITAL   /   100', 550, 1378, 29, '#627b8a', 'Arial');
-  g.save();
-  g.translate(1160, 1285);
-  g.rotate(-0.08);
-  g.strokeStyle = '#af4c47';
-  g.lineWidth = 6;
-  g.strokeRect(-82, -65, 164, 130);
-  print('封  签', -65, 19, 53, '#af4c47', 'serif');
-  g.restore();
   for (const x of [170, 1315]) {
     const d = g.createLinearGradient(x - 32, 0, x + 32, 0);
     d.addColorStop(0, '#83604500');
@@ -198,7 +210,7 @@ export function paper() {
       g.fillRect(rand() * 1536, rand() * 1536, rand() * 11, 0.7));
   return g.canvas;
 }
-export function walnut() {
+export function charcoal() {
   const size = 2048,
     g = surface(size, size),
     rand = seed(963),
@@ -210,7 +222,7 @@ export function walnut() {
   };
   for (let y = 0; y < size; y++) {
     const plank = Math.floor(y / 512),
-      tone = grain[plank] * 17;
+      tone = grain[plank] * 3;
     for (let x = 0; x < size; x++) {
       const a = (x / size) * 6.283185,
         t =
@@ -228,11 +240,11 @@ export function walnut() {
         noise(t * 4 + x * 0.004) * 15 +
         ring * 5 +
         (rand() - 0.5) * 11 -
-        (y % 512 === 0 ? 19 : 0);
+        (y % 512 === 0 ? 2 : 0);
       const i = (y * size + x) * 4;
-      image.data[i] = 83 + v * 0.7;
-      image.data[i + 1] = 54 + v * 0.54;
-      image.data[i + 2] = 44 + v * 0.43;
+      image.data[i] = 33 + v * 0.6;
+      image.data[i + 1] = 40 + v * 0.62;
+      image.data[i + 2] = 46 + v * 0.67;
       image.data[i + 3] = 255;
     }
   }
@@ -255,48 +267,16 @@ export function ruler(height: number) {
   return g.canvas;
 }
 
-// A stitched writing surface. The diffuse falloff stays fixed to the desk as the camera moves.
-export function hide() {
-  const g = surface(2048, 1280),
-    r = seed(489);
-  const d = g.createLinearGradient(0, 0, 1740, 1240);
-  d.addColorStop(0, '#425361');
-  d.addColorStop(0.38, '#273845');
-  d.addColorStop(0.8, '#1d2831');
-  d.addColorStop(1, '#2c3a46');
-  g.fillStyle = d;
-  g.fillRect(0, 0, 2048, 1280);
-  const pixels = g.getImageData(0, 0, 2048, 1280);
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    const n = (r() - 0.5) * 17;
-    for (let j = 0; j < 3; j++) pixels.data[i + j] += n;
-  }
-  g.putImageData(pixels, 0, 0);
-  for (const [gap, tone, w] of [
-    [15, '#0a1119', 4],
-    [18, '#82909d', 1.5],
-    [31, '#9babb8', 2],
-  ] as const) {
-    g.beginPath();
-    g.roundRect(gap, gap, 2048 - 2 * gap, 1280 - 2 * gap, 32 - gap * 0.5);
-    g.lineWidth = w;
-    g.strokeStyle = tone;
-    if (gap === 31) g.setLineDash([9, 6]);
-    g.stroke();
-  }
-  return g.canvas;
-}
-
 export function studio() {
   const g = surface(512, 256);
   const d = g.createLinearGradient(0, 0, 0, 256);
-  d.addColorStop(0, '#98b3ce');
+  d.addColorStop(0, '#89919b');
   d.addColorStop(0.52, '#374654');
   d.addColorStop(0.7, '#121722');
   d.addColorStop(1, '#1a1616');
   g.fillStyle = d;
   g.fillRect(0, 0, 512, 256);
-  g.fillStyle = '#fff6db';
+  g.fillStyle = '#f3f8ff';
   for (let i = 0; i < 3; i++) g.fillRect(32 + i * 31, 51, 28, 76);
   g.fillStyle = '#dbefff';
   g.fillRect(231, 40, 26, 88);

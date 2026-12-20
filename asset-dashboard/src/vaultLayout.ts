@@ -1,8 +1,10 @@
 export const DESK = { width: 1120, depth: 640 } as const;
 // All amounts are fen, all world coordinates are millimetres.
 export const BUNDLE = 1_000_000;
-export function deskShare(fen: number) {
-  const slots = Math.min(20, Math.ceil(fen / BUNDLE));
+export function deskShare(fen: number, natural = false) {
+  const slots = natural
+    ? naturalPiles(Math.min(fen, 150 * BUNDLE)).filter((p) => p.amount > 0).length
+    : Math.min(20, Math.ceil(fen / BUNDLE));
   return (slots * 155 * 77) / (DESK.width * DESK.depth);
 }
 export type Part = { id: string; name: string; amount: number };
@@ -10,6 +12,9 @@ export type Display = {
   parts: Part[];
   focus: string;
   single: boolean;
+  natural?: boolean;
+  props?: boolean;
+  quality?: '自动' | '高' | '性能优先';
   fixed: boolean;
   goal: number;
   lock: boolean;
@@ -35,7 +40,9 @@ export function layout({ parts, focus, single, goal }: Display) {
     depth = rows * 81;
   const towers = parts.map((p, i) => {
     const count = Math.min(rows * cols, Math.ceil(Math.max(p.amount, goal) / BUNDLE));
-    const height = Math.ceil(Math.max(p.amount, goal) / BUNDLE / (cols * rows)) * 10;
+    const height = split
+      ? Math.max(...groupPiles(p.amount).map((slot) => slot.height))
+      : Math.ceil(Math.max(p.amount, goal) / BUNDLE / (cols * rows)) * 10;
     const row = Math.floor(i / across),
       n = Math.min(across, parts.length - row * across);
     return {
@@ -63,3 +70,69 @@ export function pile(amount: number, slot: number, capacity: number) {
     Math.max(0, Math.min(10, (((amount % (capacity * BUNDLE)) - slot * BUNDLE) * 10) / BUNDLE))
   );
 }
+
+// Weighted fair scheduling assigns each next bundle to one pile, including the last partial one.
+// Heights grow monotonically. Slot coordinates do not depend on the balance or the record date.
+// Non-overlapping footprints, back to front. The foremost bundle is turned across the grain.
+const slots = [
+  [-7, -277, 0.054],
+  [134, -183, -0.07],
+  [246, -84, 0.05],
+  [186, 68, 0.02],
+  [8, -72, -0.04],
+  [14, 24, 0.065],
+  [-216, -168, 0.12],
+  [-53, 118, 0.04],
+  [115, 162, -0.06],
+  [-229, 68, 0.09],
+  [-8, 243, -0.06],
+  [-179, 212, -0.06],
+  [-246, 348, -1.19],
+  [372, 15, -0.09],
+  [-345, -35, 0.03],
+].map(([x, z, yaw], i) => {
+  const tier = Math.floor(i / 3);
+  const weight =
+    Math.pow(5 - tier, 1.3) *
+    (1.15 - (i % 3) * 0.15) *
+    (tier === 4 ? 0.74 : i === 3 ? 0.8 : i === 4 ? 0.85 : i === 0 ? 1.075 : i === 1 ? 1.04 : 1);
+  return { x, z, yaw, weight };
+});
+function schedule(slots: { x: number; z: number; yaw: number; weight: number }[]) {
+  const sequence: number[] = [];
+  const issued = slots.map(() => 0);
+  return (amount: number) => {
+    const n = Math.ceil(amount / BUNDLE);
+    while (sequence.length < n) {
+      let winner = 0,
+        cost = Infinity;
+      for (let i = 0; i < slots.length; i++) {
+        const score = (issued[i] + 0.5) / slots[i].weight;
+        if (score < cost) {
+          winner = i;
+          cost = score;
+        }
+      }
+      sequence.push(winner);
+      issued[winner]++;
+    }
+    const sums = slots.map(() => 0);
+    for (let i = 0; i < n; i++) sums[sequence[i]] += Math.min(BUNDLE, amount - i * BUNDLE);
+    return slots.map(({ x, z, yaw }, i) => ({
+      x,
+      z,
+      yaw,
+      amount: sums[i],
+      height: sums[i] / 100000,
+    }));
+  };
+}
+export const naturalPiles = schedule(slots);
+export const groupPiles = schedule(
+  Array.from({ length: 6 }, (_, i) => ({
+    x: ((i % 2) - 0.5) * 168,
+    z: (Math.floor(i / 2) - 1) * 94,
+    yaw: 0.045 * Math.sin(i * 3.6),
+    weight: Math.pow(3 - Math.floor(i / 2), 1.23) * (i % 2 ? 0.86 : 1.14),
+  })),
+);

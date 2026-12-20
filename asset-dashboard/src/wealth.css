@@ -2,7 +2,6 @@
 .wv-actions,
 .wv-row,
 .wv-head,
-.wv-tools,
 .wv-check,
 .wv-head h2,
 .wv-track {
@@ -98,153 +97,6 @@
 .wv-grid > * {
   min-width: 0;
 }
-.wv-vault[open] {
-  margin: 0;
-  position: relative;
-  inset: auto;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: none;
-  padding: var(--card-padding);
-  border: 1px solid #ffffff12;
-  border-radius: var(--radius-card);
-  background: linear-gradient(130deg, #1b2024, #121719 62%);
-  color: #f2f4f7;
-  overflow: visible;
-}
-.wv-vault.wv-full[open] {
-  position: fixed;
-  inset: 0;
-  height: 100dvh;
-  max-height: none;
-  overflow: auto;
-  border: none;
-  border-radius: 0;
-  background: #0e1114;
-  z-index: 200;
-}
-.wv-full::backdrop {
-  background: #0e1114;
-}
-.wv-vault::before,
-.wv-vault::after {
-  display: none;
-}
-.wv-stage {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: var(--radius-control);
-  background: radial-gradient(ellipse, #213342, #091016);
-  height: clamp(330px, 40vw, 585px);
-}
-.wv-full .wv-stage {
-  height: clamp(380px, calc(100dvh - 260px), 84dvh);
-}
-.wv-stage::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse closest-side,
-    transparent 65%,
-    #03091008 100%,
-    #03091080 160%
-  );
-  box-shadow: inset 0 0 0 1px #c4e4ff18;
-  border-radius: inherit;
-}
-.wv-scale {
-  position: absolute;
-  top: var(--space-4);
-  left: var(--space-4);
-  z-index: 1;
-  font-size: var(--font-caption);
-  line-height: var(--leading-body);
-  color: #d4e8f6;
-  text-shadow: 0 1px 4px #030910;
-  pointer-events: none;
-  border-radius: var(--radius-control);
-  padding: var(--space-1) var(--space-2);
-  background: #0e171f96;
-  backdrop-filter: blur(12px);
-}
-.wv-scale i::after {
-  content: ' · ';
-}
-@media (max-width: 760px) {
-  .wv-scale {
-    top: var(--space-2);
-    left: var(--space-2);
-  }
-  .wv-scale i {
-    display: block;
-  }
-  .wv-scale i::after {
-    content: none;
-  }
-  .wv-stage .wv-tools {
-    gap: var(--space-1);
-    right: var(--space-2);
-    top: var(--space-2);
-  }
-}
-.wv-stage canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-  cursor: grab;
-}
-.wv-stage canvas:active {
-  cursor: grabbing;
-}
-.wv-wait,
-.wv-tools,
-.wv-caption {
-  position: absolute;
-  z-index: 1;
-}
-.wv-wait {
-  inset: 45% 0 auto;
-  text-align: center;
-  pointer-events: none;
-}
-.wv-tools {
-  right: var(--space-3);
-  top: var(--space-3);
-}
-.wv-tools button,
-.wv-caption {
-  background: #0e171fbb;
-  color: #d5e6f1;
-  border: 1px solid #ffffff28;
-  backdrop-filter: blur(10px);
-}
-.wv-tools button,
-.wv-track button {
-  width: var(--control-height);
-  height: var(--control-height);
-  padding: 0;
-  flex-shrink: 0;
-}
-.wv-caption {
-  bottom: var(--space-3);
-  left: var(--space-3);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
-  font-size: var(--font-caption);
-  pointer-events: none;
-}
-.wv-readout {
-  display: grid;
-  grid-template-columns: auto auto auto auto;
-  justify-content: space-between;
-  gap: var(--card-gap);
-  align-items: center;
-}
-.wv-readout > div,
 .wv-buckets > div,
 .wv-banner,
 .wv-banner .wv-head > div,
@@ -253,7 +105,6 @@
   gap: var(--space-2);
   min-width: 0;
 }
-.wv-readout strong,
 .wv-grid strong {
   font-size: var(--font-title);
   font-weight: 400;
@@ -437,32 +288,6 @@
     min-height: var(--control-height);
     font-size: var(--font-caption);
   }
-  .wv-stage {
-    height: clamp(280px, 80vw, 420px);
-  }
-  .wv-full .wv-stage {
-    height: 52dvh;
-  }
-  .wv-caption {
-    left: var(--space-2);
-    bottom: var(--space-2);
-    padding-inline: var(--space-2);
-  }
-  .wv-readout {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: start;
-    gap: var(--space-3);
-  }
-  .wv-readout > div {
-    gap: var(--space-1);
-  }
-  .wv-readout > div:first-child {
-    width: 100%;
-  }
-  .wv-readout span {
-    font-size: var(--font-body);
-  }
   .wv-grid small,
   .wv-vault small,
   .wv-fields label {
@@ -481,19 +306,433 @@
   .wv-banner .wv-head > div:last-child {
     text-align: left;
   }
-  .wv-plan .wv-vault:not(.wv-full) {
-    padding: 0;
-    border: 0;
-    background: none;
+}
+.wv-vault[open] {
+  --frost: #a4d2ef;
+  --space-v: clamp(16px, 5.1cqw, 32px);
+  --folio: clamp(27px, 8cqw, 42px);
+  --heading: clamp(16px, 4.65cqw, 21px);
+  --legend: clamp(12px, 3.6cqw, 16px);
+  --tab-size: clamp(12px, 3.46cqw, 16px);
+  box-sizing: border-box;
+  isolation: isolate;
+  display: block;
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  max-width: none;
+  height: clamp(540px, 78dvh, 880px);
+  inset: auto;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  color: #f2f4f6;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: #101419;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .wv-vault[open] {
+    height: auto;
+    aspect-ratio: 9/16;
+    min-height: 520px;
+  }
+}
+.wv-vault.wv-full[open] {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  max-height: none;
+  border-radius: 0;
+}
+.wv-full::backdrop {
+  background: #101419;
+}
+.wv-stage,
+.wv-overlay,
+.wv-scrim {
+  position: absolute;
+  inset: 0;
+}
+.wv-stage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.wv-stage canvas:active {
+  cursor: grabbing;
+}
+.wv-wait {
+  position: absolute;
+  top: 50%;
+  width: 100%;
+  text-align: center;
+  color: #b3c5d4;
+}
+.wv-flat {
+  position: absolute;
+  inset: 22% 0 26%;
+  align-content: start;
+}
+.wv-overlay {
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    #060b12ad 0%,
+    #0a101638 14%,
+    transparent 27%,
+    transparent 76%,
+    #070c12af 89%,
+    #070c12ef
+  );
+}
+.wv-overlay :is(button, input, .wv-strip, .wv-extra, .wv-choices) {
+  pointer-events: auto;
+}
+.wv-top {
+  position: absolute;
+  top: var(--space-v);
+  left: var(--space-v);
+  text-shadow: 0 1px 10px #05090daa;
+}
+.wv-title {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--heading);
+  font-weight: 500;
+  letter-spacing: 0.07em;
+}
+.wv-title svg {
+  color: var(--frost);
+  width: 1.22em;
+  height: 1.22em;
+}
+.wv-vault .wv-money {
+  display: block;
+  font-size: var(--folio);
+  line-height: 1.16;
+  font-weight: 500;
+  margin-top: var(--space-2);
+  letter-spacing: 0.012em;
+  animation: wv-money 0.23s ease;
+}
+.wv-units {
+  margin-top: var(--space-1);
+  color: #a5bece;
+  font-size: var(--legend);
+  letter-spacing: 0.032em;
+  white-space: nowrap;
+}
+.wv-vault button.wv-settings {
+  position: absolute;
+  right: var(--space-v);
+  top: var(--space-v);
+  padding: 0;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  color: #e8ecf1;
+  background: #242e38a3;
+  border: 1px solid #96bcd02e;
+  backdrop-filter: blur(14px);
+}
+.wv-bottom {
+  position: absolute;
+  inset: auto 0 max(var(--space-4), env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+}
+.wv-date,
+.wv-run,
+.wv-shortcuts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.wv-date button,
+.wv-vault .wv-run button,
+.wv-vault .wv-track button {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 38px;
+  min-width: 36px;
+  box-shadow: none;
+  color: #eef3f8;
+  font-size: var(--legend);
+  text-shadow: 0 1px 6px #000b;
+}
+.wv-date button:disabled {
+  opacity: 0.32;
+}
+.wv-date svg {
+  width: 19px;
+  height: 19px;
+}
+.wv-bottom > .wv-choices,
+.wv-extra,
+.wv-tag {
+  background: linear-gradient(130deg, #17212bd6, #151c24b8);
+  border: 1px solid #b1d6ec21;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 5px 18px #02050826;
+}
+.wv-bottom > .wv-choices {
+  width: min(100%, 540px);
+  padding: var(--space-2);
+  border-radius: var(--radius-pill);
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  scrollbar-width: none;
+}
+.wv-bottom > .wv-choices button {
+  border-radius: var(--radius-pill);
+  color: #bbc8d5;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--space-1);
+  font-size: var(--tab-size);
+  font-weight: 400;
+  min-height: clamp(32px, 8.8cqw, 45px);
+  transition:
+    background 0.3s,
+    border-color 0.3s,
+    color 0.3s;
+}
+.wv-vault .wv-choices button[aria-pressed='true'],
+.wv-vault .wv-strip button[aria-pressed='true'],
+.wv-picker button[aria-pressed='true'] {
+  background: #253845e8;
+  border-color: #6b99b8;
+  color: var(--frost);
+}
+.wv-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-caption);
+  padding: var(--space-1) var(--space-2);
+  margin-top: var(--space-2);
+  border-radius: var(--radius-control);
+}
+.wv-extra {
+  display: grid;
+  width: min(100%, 630px);
+  border-radius: var(--radius-card);
+  padding: var(--space-2);
+  gap: var(--space-1);
+  font-size: var(--font-caption);
+  animation: wv-in 0.32s ease;
+}
+.wv-extra .wv-choices {
+  justify-self: center;
+}
+.wv-extra :is(.wv-choices, .wv-strip) {
+  background: transparent;
+  padding: 0;
+  flex-wrap: nowrap;
+}
+.wv-extra .wv-strip {
+  justify-self: stretch;
+}
+.wv-extra .wv-strip button,
+.wv-extra .wv-choices button {
+  font-size: var(--font-caption);
+  min-height: 28px;
+  padding: var(--space-1) var(--space-2);
+  gap: 0;
+}
+.wv-run {
+  justify-content: space-between;
+}
+.wv-vault .wv-run button,
+.wv-vault .wv-track button {
+  color: var(--frost);
+  font-size: var(--font-caption);
+  min-height: 26px;
+}
+.wv-progress {
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+}
+.wv-scrim {
+  background: #04090e52;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  z-index: 2;
+}
+.wv-sheet {
+  display: grid;
+  gap: var(--space-3);
+  width: min(100%, 510px);
+  max-height: 94%;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  border: 1px solid #a4d2ef30;
+  background: #101820ef;
+  backdrop-filter: blur(24px);
+  animation: wv-in 0.28s ease;
+}
+.wv-sheet > div:not(.wv-info, .wv-picker, .wv-head, .wv-shortcuts) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.wv-sheet .wv-choices {
+  flex-wrap: wrap;
+}
+.wv-sheet :is(.wv-choices, .wv-shortcuts) button {
+  font-size: var(--font-caption);
+  min-height: 32px;
+  padding-inline: var(--space-2);
+}
+.wv-shortcuts {
+  flex-wrap: wrap;
+}
+.wv-sheet .wv-head button {
+  padding: 0;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+}
+.wv-info,
+.wv-picker {
+  display: grid;
+  gap: var(--space-2);
+  color: #c2d3e0;
+}
+.wv-picker {
+  overflow: auto;
+  position: relative;
+  max-height: 50dvh;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+}
+.wv-sheet p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@keyframes wv-money {
+  from {
+    opacity: 0.72;
+  }
+}
+@keyframes wv-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wv-vault * {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
-@media (max-width: 365px) {
-  .wv-stage .wv-tools button {
-    width: var(--control-compact);
-    height: var(--control-compact);
+@container (min-width:790px) {
+  .wv-bottom {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--space-3);
   }
-  .wv-stage .wv-scale {
+  .wv-bottom > .wv-choices {
+    width: min(60%, 510px);
+  }
+  .wv-date {
+    background: #121b24b8;
+    backdrop-filter: blur(14px);
+    border: 1px solid #b1d6ec21;
+    border-radius: var(--radius-pill);
+    padding: var(--space-1) var(--space-2);
+  }
+  .wv-extra {
+    flex-basis: 100%;
+    margin-inline: 20%;
+  }
+}
+@container (max-width:340px) {
+  .wv-vault .wv-money {
+    font-size: var(--font-title);
+  }
+  .wv-vault .wv-settings {
+    width: 34px;
+    height: 34px;
+  }
+  .wv-vault .wv-bottom {
+    gap: var(--space-1);
+    bottom: var(--space-2);
     padding-inline: var(--space-1);
+  }
+  .wv-bottom > .wv-choices {
+    padding: var(--space-1);
+  }
+  .wv-bottom > .wv-choices button {
+    padding: 0;
+    font-size: var(--font-caption);
+  }
+}
+
+.wv-top {
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.wv-sheet > button,
+.wv-vault .wv-shortcuts button {
+  background: #202d39;
+  border-color: #98bdd82e;
+  color: #deebf5;
+}
+.wv-vault .wv-date button:not(:disabled):hover,
+.wv-settings:hover {
+  color: var(--frost);
+}
+.wv-sheet .wv-head h2 {
+  font-size: var(--font-section);
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .wv-full .wv-top {
+    top: var(--space-2);
+  }
+  .wv-full .wv-money {
+    font-size: var(--font-title);
+    margin-top: 0;
+  }
+  .wv-full .wv-bottom {
+    bottom: var(--space-1);
+    gap: var(--space-1);
+  }
+  .wv-full .wv-bottom > .wv-choices {
+    padding: var(--space-1);
+  }
+  .wv-full .wv-bottom > .wv-choices button {
+    min-height: 28px;
+  }
+  .wv-full .wv-date button {
+    min-height: 28px;
   }
 }
