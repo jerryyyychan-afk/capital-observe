@@ -1,9 +1,9 @@
 // Generated from actual frontend source; run scripts/generate-product-presentation.mjs.
 export const presentation = {
   "sourceHashes": {
-    "src/App.tsx": "a1d9b0b28dca707d54dc81a0d256172ec14c1dde04a95a06bb5fbad481bd1cdc",
+    "src/App.tsx": "d96fc742f14591e3649a20e8006e29355c934044f9597437abffc29df1e8fc3d",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
-    "src/Vault.tsx": "0c5c21ed8c786417f16fcf491b0d12c0c9ff77697eecb23ffef025693cf51187",
+    "src/Vault.tsx": "1c7675d41699cbcad65f94e2714ed15d6c310922824a7a534b7ea04b57852b9c",
     "src/Blueprint.tsx": "2e14c9ff96bf3ee2d4a0f2ce3c5c59dc864852b1a027bc6a2be28d792eb8215c"
   },
   "components": {
@@ -77,14 +77,14 @@ export const presentation = {
     },
     "Overview": {
       "text": [
-        "总资产",
-        "CNY",
-        "¥",
-        ".",
         "(",
         ")",
         "较",
         "首期记录，等待下一次更新",
+        "总资产",
+        "CNY",
+        "¥",
+        ".",
         "资产总额",
         "单位：万元",
         "不定期快照 · 连线不代表期间实际走势",
@@ -851,6 +851,20 @@ export const presentation = {
         }
       ]
     },
+    "RollingTotal": {
+      "text": [],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "{formatted}",
+          "dynamic": true
+        }
+      ]
+    },
+    "roll": {
+      "text": [],
+      "attributes": []
+    },
     "Stage": {
       "text": [
         "等值体量 · 二维视图",
@@ -878,6 +892,9 @@ export const presentation = {
         "×",
         "cm 桌面折算，纸叠占地",
         "%（不计间隙）",
+        "总资产",
+        "CNY",
+        "私人金库",
         "私人金库",
         "约",
         "叠 ·",
@@ -909,6 +926,16 @@ export const presentation = {
         {
           "name": "aria-label",
           "source": "\"私人金库\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"打开私人金库\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"退出全屏\"",
           "dynamic": false
         },
         {
@@ -1012,6 +1039,10 @@ export const presentation = {
           "dynamic": false
         }
       ]
+    },
+    "exit": {
+      "text": [],
+      "attributes": []
     },
     "seek": {
       "text": [],

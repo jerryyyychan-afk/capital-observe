@@ -173,14 +173,14 @@ export function paper() {
       [0.07, '#e2abc500'],
       [0.37, '#f7e8d722'],
       [0.8, '#b88a660c'],
-      [0.96, '#5c333343'],
+      [0.96, '#5c333325'],
       [1, '#331223ca'],
     ] as const)
       d.addColorStop(t, c);
     g.fillStyle = d;
     g.fillRect(0, top, 1536, 120);
   }
-  g.fillStyle = '#dbdce0';
+  g.fillStyle = '#dedbd2';
   g.fillRect(0, 1030, 1536, 506);
   for (let i = 0; i < 140; i++) {
     const x = rand() * 1536;
@@ -190,7 +190,19 @@ export function paper() {
       rand() * 8,
     );
   }
-  for (const x of [170, 1315]) {
+  for (let i = 0; i < 18000; i++) {
+    const x = rand() * 1536,
+      y = 1030 + rand() * 506;
+    line(
+      [
+        [x, y],
+        [x + rand() * 9 - 4, y + rand() * 10 - 5],
+      ],
+      rand() < 0.45 ? '#61574744' : '#fffefa9a',
+      rand() * 1.5,
+    );
+  }
+  for (const x of [157, 1334]) {
     const d = g.createLinearGradient(x - 32, 0, x + 32, 0);
     d.addColorStop(0, '#83604500');
     d.addColorStop(0.44, '#7055363d');
@@ -229,17 +241,18 @@ export function charcoal() {
           y +
           Math.sin(a * 2 + y * 0.018) * 5 +
           Math.sin(a * 4 + y * 0.008) * 2 +
-          noise(x / 69 + plank * 100) * 0.9 +
+          noise(x / 69 + plank * 100) * 1.65 +
+          noise(x / 17 + y * 0.013) * 0.61 +
           Math.cos(a + y * 0.04) * 3;
       const ring = Math.sin(t * 0.39 + noise(t / 16) * 3 + noise(x / 128) * 0.6);
       const v =
         tone +
-        noise(t * 0.0625) * 23 +
-        noise(t * 0.34) * 10 +
-        noise(t * 2) * 28 +
-        noise(t * 4 + x * 0.004) * 15 +
-        ring * 5 +
-        (rand() - 0.5) * 11 -
+        noise(t * 0.0625) * 12 +
+        noise(t * 0.34 + x * 0.0015) * 13 +
+        noise(t * 1.19 + x * 0.003) * 28 +
+        noise(t * 3.2 + x * 0.011) * 27 +
+        ring * 3 +
+        (rand() - 0.5) * 17 -
         (y % 512 === 0 ? 2 : 0);
       const i = (y * size + x) * 4;
       image.data[i] = 33 + v * 0.6;

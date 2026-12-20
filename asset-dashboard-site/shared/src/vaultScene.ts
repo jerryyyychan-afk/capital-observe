@@ -5,11 +5,16 @@ import { paper, studio, ruler, seed } from './vaultArt';
 import { naturalPiles, groupPiles, layout, pile, type Display } from './vaultLayout';
 
 import { bundleGeometry, finishPaper } from './vaultPaper';
-import { writingDesk } from './vaultDesk';
+import { writingDesk, windowShadows } from './vaultDesk';
 type Tower = ReturnType<typeof layout>['towers'][number] & { dim: number; target: number };
 const tau = Math.PI * 2,
   rad = Math.PI / 180;
-export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: string) => void) {
+export function mount(
+  canvas: HTMLCanvasElement,
+  initial: Display,
+  select: (id: string) => void,
+  welcome?: () => void,
+) {
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: false,
@@ -23,7 +28,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     reduced = matchMedia('(prefers-reduced-motion: reduce)');
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.type = T.VSMShadowMap;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
   scene.background = new T.Color(0x101419);
@@ -55,8 +60,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
       shadow.mapPass = null;
       shadow.mapSize.setScalar(resolution);
     }
-    shadow.radius = resolution / 152;
-    shadow.blurSamples = low ? 5 : 10;
+
     renderer.shadowMap.needsUpdate = true;
     resize();
   }
@@ -100,8 +104,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
   sun.castShadow = true;
   const shadow = sun.shadow;
   shadow.mapSize.setScalar(mobile.matches ? 1024 : 1536);
-  shadow.blurSamples = 10;
-  shadow.radius = mobile.matches ? 5 : 11;
+
   shadow.intensity = 0.93;
   shadow.bias = -0.00018;
   shadow.normalBias = 0.39;
@@ -128,11 +131,17 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     c.width = 256;
     c.height = 128;
     const g = c.getContext('2d')!;
-    g.filter = 'blur(12px)';
-    g.fillStyle = '#030509ee';
+    g.filter = 'blur(14px)';
+    g.fillStyle = '#030509ec';
     g.beginPath();
     if (round) g.ellipse(128, 64, 99, 49, 0, 0, tau);
     else g.roundRect(18, 14, 220, 100, 10);
+    g.fill();
+    g.filter = 'blur(3px)';
+    g.fillStyle = '#030409d6';
+    g.beginPath();
+    if (round) g.ellipse(128, 64, 90, 45, 0, 0, tau);
+    else g.roundRect(32, 21, 192, 86, 6);
     g.fill();
     const o = add(
       parent,
@@ -148,8 +157,8 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
   }
   const cup = new T.Group();
   props.add(cup);
-  cup.position.set(1018, 0, -846);
-  const ceramic = mat(0x59636d, 0.36),
+  cup.position.set(865, 0, -786);
+  const ceramic = mat(0x454953, 0.34),
     coffee = mat(0x110d0d, 0.13);
   const profile = [
     [0, 0],
@@ -177,7 +186,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     ),
     ceramic,
   );
-  add(cup, new T.TorusGeometry(42.05, 1.24, 12, 80), mat(0x86929e, 0.28), 0, 85.8).rotation.x =
+  add(cup, new T.TorusGeometry(42.05, 1.24, 12, 80), mat(0xa4a8ae, 0.23), 0, 85.8).rotation.x =
     Math.PI / 2;
   const handle = new T.CatmullRomCurve3(
     [
@@ -192,9 +201,9 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
   );
   add(cup, new T.TubeGeometry(handle, 42, 4.9, 16, false), ceramic);
   cup.rotation.y = -0.44;
-  cup.scale.setScalar(1.07);
-  add(cup, new T.CylinderGeometry(39.7, 39.7, 1.2, 80), coffee, 0, 70);
-  add(cup, new T.TorusGeometry(39, 0.72, 10, 80), mat(0x674638, 0.36), 0, 70.6).rotation.x =
+  cup.scale.setScalar(1.085);
+  add(cup, new T.CylinderGeometry(39.7, 39.7, 1.2, 80), coffee, 0, 75);
+  add(cup, new T.TorusGeometry(39, 0.72, 10, 80), mat(0x674638, 0.36), 0, 75.6).rotation.x =
     Math.PI / 2;
   contact(cup, 121, 121, 0, 0, true);
   const phone = new T.Group();
@@ -264,8 +273,10 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     note = mat(0xffffff, 0.81);
   note.map = bank;
   note.bumpMap = bank;
-  note.bumpScale = 0.32;
+  note.bumpScale = 0.145;
   finishPaper(note);
+  windowShadows(note);
+  [ceramic, coffee, back, metal].forEach(windowShadows);
   const geo = bundleGeometry(),
     lite = bundleGeometry(false, true);
   geos.add(lite);
@@ -330,18 +341,53 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     if (!dead && visible && !document.hidden && !frame) frame = requestAnimationFrame(draw);
   }
   let duration = 620;
+  // Lift only actual top bundles. Keep the original instance and its top leaves together.
+  const drops = new Map<number, { delay: number; distance: number; tilt: number }>();
+  let arrival = 0;
+  if (initial.cover && welcome && !reduced.matches) {
+    const slots = naturalPiles(initial.parts[0].amount);
+    const maxHeight = Math.max(...slots.map((s) => s.height));
+    const eligible = slots.flatMap((p, i) =>
+      p.height >= 10 && p.height % 10 === 0 && (maxHeight <= 20 || p.height < maxHeight * 0.82)
+        ? [i]
+        : [],
+    );
+    const count = Math.min(eligible.length, 3 + Math.floor(Math.random() * 3));
+    for (let j = 0; j < count; j++) {
+      const slot = eligible.splice(Math.floor(Math.random() * eligible.length), 1)[0];
+      drops.set(slot, {
+        delay: j * 165,
+        distance: Math.max(
+          280,
+          (canvas.clientWidth <= 540 ? 680 : 490) +
+            0.37 * slots[slot].z -
+            slots[slot].height +
+            Math.random() * 55,
+        ),
+        tilt: (Math.random() - 0.5) * 0.31,
+      });
+    }
+  }
+  let elapsed = 0;
   function update(next: Display) {
+    if (!next.cover || config.parts[0]?.amount !== next.parts[0]?.amount) drops.clear();
     const reconfigure = next.quality !== config.quality || !to.length;
     const rearrange =
       next.natural !== config.natural ||
       next.single !== config.single ||
       next.parts.length !== config.parts.length;
     duration = rearrange ? 890 : next.focus !== config.focus ? 710 : 620;
-    if (rearrange && !reduced.matches)
+    if (rearrange && !next.cover && !reduced.matches)
       canvas.animate([{ opacity: 0.78 }, { opacity: 1 }], { duration: 350 });
 
-    const reset = next.single !== config.single;
+    const reset = next.single !== config.single || next.cover !== config.cover;
     if (reset) {
+      if (next.cover) {
+        yaw = -0.62;
+        pitch = 22 * rad;
+        zoom = 1;
+        dist = 0;
+      }
       dyaw = next.single ? 0.13 : -0.62;
       dpitch = (next.single ? 10 : 22) * rad;
       dzoom = 1;
@@ -354,6 +400,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
 
     column.visible = next.single && next.props !== false;
     props.visible = !next.single && next.parts.length === 1 && next.props !== false;
+    if (!next.cover) cup.position.set(865, 0, -786);
     phone.position.set(next.natural ? 4 : 66, 0, next.natural ? 388 : 342);
     if (next.natural && !next.single && next.parts.length === 1) {
       plan.height = Math.max(
@@ -443,7 +490,15 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
         for (let y = 0; y < h && idx < cash.instanceMatrix.count; y += 10) {
           const thick = Math.min(10, h - y);
           temp.position.set(x + (rnd() - 0.5) * 1.75, y + thick / 2, z + (rnd() - 0.5) * 1.6);
-          temp.rotation.y = angle + (rnd() - 0.5) * 0.016;
+          temp.rotation.set(0, angle + (rnd() - 0.5) * 0.021, 0);
+          const fall = y + 10 >= h ? drops.get(i) : undefined;
+          if (fall) {
+            const phase = T.MathUtils.clamp((elapsed - fall.delay) / 744, 0, 1);
+            const lift = 1 - phase * phase;
+            temp.position.y += fall.distance * lift;
+            temp.rotation.z = fall.tilt * lift;
+            temp.rotation.y += fall.tilt * lift * 0.58;
+          }
           temp.scale.set(1, thick / 10, 1);
           temp.updateMatrix();
           cash.setMatrixAt(idx, temp.matrix);
@@ -522,12 +577,17 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     const f = reduced.matches
       ? 1
       : 1 - Math.pow(1 - T.MathUtils.clamp((time - start) / duration, 0, 1), 3);
+    if (drops.size) {
+      elapsed = arrival && !reduced.matches ? time - arrival : arrival ? Infinity : 0;
+      if (elapsed >= 744 + (drops.size - 1) * 165) drops.clear();
+      dirty = true;
+    }
     if (dirty || f < 1) {
       build(f);
       renderer.shadowMap.needsUpdate = true;
       dirty = f < 1;
     }
-    let moving = f < 1;
+    let moving = f < 1 || drops.size > 0;
     function ease(a: number, b: number, e = 0.02) {
       if (reduced.matches || Math.abs(b - a) < e) return b;
       moving = true;
@@ -554,9 +614,18 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
           ((w * 0.93 + d * 0.54) * (tabletop ? 1.07 : 0.965)) / aspect,
           (d * 0.52 + w * 0.3 + Math.max(100, height) * 0.87) * 1.72,
         );
-    const fit = config.single
-      ? Math.max(metric * 3.25, 4600 / aspect)
-      : span / (2 * Math.tan((cam.fov * rad) / 2));
+    const coverNarrow = canvas.clientWidth <= 540;
+    if (config.cover) cup.position.set(coverNarrow ? 824 : 784, 0, coverNarrow ? -607 : -375);
+    const coverSpan = Math.max(
+      coverNarrow ? 934 : 766,
+      referenceHeight * 1.08 + (coverNarrow ? 514 : 363),
+      (coverNarrow ? 620 : 1050) / aspect,
+    );
+    const fit = config.cover
+      ? coverSpan / (2 * Math.tan((cam.fov * rad) / 2))
+      : config.single
+        ? Math.max(metric * 3.25, 4600 / aspect)
+        : span / (2 * Math.tan((cam.fov * rad) / 2));
     const y = config.single
       ? metric * 0.48
       : natural
@@ -589,8 +658,23 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
       tz + dist * Math.cos(yaw) * Math.cos(pitch),
     );
     cam.lookAt(tx, ty, tz);
+    if (config.cover) {
+      cam.setViewOffset(
+        aspect,
+        1,
+        coverNarrow ? 0 : -aspect * 0.205,
+        coverNarrow ? -0.108 : 0,
+        aspect,
+        1,
+      );
+    } else if (cam.view?.enabled) cam.clearViewOffset();
     if (optics && tabletop) optics.draw(scene, dist, zoom);
     else renderer.render(scene, cam);
+    if (welcome) {
+      if (config.cover && !reduced.matches) welcome();
+      welcome = undefined;
+      arrival = performance.now();
+    }
     if (moving) invalidate();
   }
   const pointers = new Map<number, T.Vector2>();
@@ -685,11 +769,12 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     if (!w || !h) return;
+    if (config.cover) renderer.shadowMap.needsUpdate = true;
     cam.aspect = w / h;
     cam.updateProjectionMatrix();
     renderer.setPixelRatio(
       Math.min(
-        low ? 1 : Math.max(1.25, devicePixelRatio),
+        low ? 1 : Math.max(1.65, devicePixelRatio),
         high ? 2 : 1.4,
         Math.sqrt((low ? 790000 : 1900000) / (w * h)),
       ),

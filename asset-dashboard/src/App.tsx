@@ -447,32 +447,39 @@ function Overview({
   };
   const month = period(latest.date.slice(0, 7) + '-01'),
     year = period(Number(latest.date.slice(0, 4)) - 1 + '-12-31');
+  const comparison = (
+    <div className="wealth-meta">
+      {delta != null ? (
+        <>
+          <span className={delta >= 0 ? 'positive' : 'negative'}>
+            {delta >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />} {signed(delta)}{' '}
+            <b>({total(prev!) ? pct(delta / total(prev!)) : '—'})</b>
+          </span>
+          <span>较 {prev!.date}</span>
+        </>
+      ) : (
+        <span>首期记录，等待下一次更新</span>
+      )}
+    </div>
+  );
   return (
     <div className="overview">
-      <section className="summary">
-        <div className="wealth">
-          <div className="label">
-            总资产 <span className="tag">CNY</span>
+      <section className={v3 ? 'summary wv-summary' : 'summary'}>
+        {v3 ? (
+          <Vault state={state} overview={{ amount: t, comparison }} />
+        ) : (
+          <div className="wealth">
+            <div className="label">
+              总资产 <span className="tag">CNY</span>
+            </div>
+            <div className="wealth-number">
+              <span>¥</span>
+              {yuan(t).split('.')[0]}
+              <small>.{yuan(t).split('.')[1]}</small>
+            </div>
+            {comparison}
           </div>
-          <div className="wealth-number">
-            <span>¥</span>
-            {yuan(t).split('.')[0]}
-            <small>.{yuan(t).split('.')[1]}</small>
-          </div>
-          <div className="wealth-meta">
-            {delta != null ? (
-              <>
-                <span className={delta >= 0 ? 'positive' : 'negative'}>
-                  {delta >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}{' '}
-                  {signed(delta)} <b>({total(prev!) ? pct(delta / total(prev!)) : '—'})</b>
-                </span>
-                <span>较 {prev!.date}</span>
-              </>
-            ) : (
-              <span>首期记录，等待下一次更新</span>
-            )}
-          </div>
-        </div>
+        )}
         <div className="summary-stats">
           <Metric
             title="本月资产变化"
@@ -645,7 +652,7 @@ function Overview({
           </section>
         </div>
       </div>
-      {v3 && <Vault state={state} />}
+
       <section className="holdings-section">
         <Section
           title="资产明细"

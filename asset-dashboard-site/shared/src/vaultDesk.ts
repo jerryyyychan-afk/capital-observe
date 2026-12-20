@@ -7,23 +7,66 @@ float windowLight(vec3 p){
  vec2 floorPoint=p.xz+vec2(1.12,.24)*p.y;
  float u=dot(floorPoint,vec2(.9,-.435));
  float v=dot(floorPoint,vec2(.435,.9));
- float beams=(1.-smoothstep(8.,82.,abs(floorPoint.x-590.)))+
- .8*(1.-smoothstep(6.,76.,abs(floorPoint.x-757.)))+
- .67*(1.-smoothstep(8.,72.,abs(floorPoint.x-924.)));
+ float beams=(1.-smoothstep(0.,114.,abs(floorPoint.x-590.)))+
+ .8*(1.-smoothstep(0.,109.,abs(floorPoint.x-757.)))+
+ .67*(1.-smoothstep(0.,112.,abs(floorPoint.x-924.)));
  return .66+.35*(1.-smoothstep(-150.,420.,u))+
- 2.24*beams*(1.-smoothstep(-390.,-50.,v));
+ 1.97*beams*(1.-smoothstep(-390.,-50.,v));
 }`;
+// Percentage-closer soft shadows. Search the light depth buffer for occluders,
+// then integrate over a disc whose radius grows with the blocker-receiver gap.
+export function windowShadows(material: T.MeshStandardMaterial) {
+  const original = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + '-window';
+  material.onBeforeCompile = (s, r) => {
+    original.call(material, s, r);
+    const source = T.ShaderChunk.shadowmap_pars_fragment;
+    const begin = source.indexOf(
+      '#if defined( SHADOWMAP_TYPE_PCF )',
+      source.indexOf('float getShadow('),
+    );
+    const end = source.indexOf('#endif', begin);
+    const filter = `
+  float angle=6.283185*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+  vec2 dir=vec2(cos(angle),sin(angle));
+  mat2 spin=mat2(-.73737,.67549,-.67549,-.73737);
+  float gap=0.,hits=0.;
+  for(int i=0;i<10;i++){
+    dir=spin*dir;
+    vec2 off=dir*sqrt((float(i)+.25)/10.)*.029;
+    float dz=shadowCoord.z-unpackRGBAToDepth(texture2D(shadowMap,shadowCoord.xy+off));
+    if(dz>length(off)*.56+.00045){gap+=dz;hits+=1.;}
+  }
+  float width=clamp(.31*gap/max(1.,hits),1.45/shadowMapSize.x,.055);
+  float lit=0.;
+  int count=shadowMapSize.x<900.?8:24;
+  for(int i=0;i<24;i++){
+    if(i>=count)break;
+    dir=spin*dir;
+    vec2 off=dir*width*sqrt((float(i)+.35)/float(count));
+    float dz=shadowCoord.z-unpackRGBAToDepth(texture2D(shadowMap,shadowCoord.xy+off));
+    lit+=1.-smoothstep(.00005,.0008+length(off)*.58,dz);
+  }
+  shadow=lit/float(count);
+  `;
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <shadowmap_pars_fragment>',
+      source.slice(0, begin) + filter + source.slice(end + 6),
+    );
+  };
+}
 export function writingDesk(scene: T.Scene, tex: (c: HTMLCanvasElement) => T.Texture) {
   const wood = tex(charcoal());
   wood.wrapS = wood.wrapT = T.MirroredRepeatWrapping;
-  wood.repeat.set(460, 1080);
+  wood.repeat.set(695, 869);
   wood.center.set(0.5, 0.5);
-  wood.rotation = -1.37;
+  wood.rotation = -1.28;
   const m = new T.MeshStandardMaterial({
     map: wood,
     roughness: 0.56,
     bumpMap: wood,
-    bumpScale: 0.51,
+    bumpScale: 1.35,
   });
   m.onBeforeCompile = (s) => {
     s.vertexShader =
@@ -40,7 +83,7 @@ export function writingDesk(scene: T.Scene, tex: (c: HTMLCanvasElement) => T.Tex
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-  roughnessFactor=clamp(.68-3.*diffuseColor.g,.42,.72);`,
+  roughnessFactor=clamp(.72-6.2*diffuseColor.g,.39,.78);`,
         )
         .replace(
           '#include <opaque_fragment>',
@@ -50,10 +93,12 @@ export function writingDesk(scene: T.Scene, tex: (c: HTMLCanvasElement) => T.Tex
   outgoingLight*=windowLight(worldDesk)*fall*(.76+.24*smoothstep(-480.,70.,p.x));
 
   float streak=exp(-abs(p.x+325.)*.006)*smoothstep(20.,300.,p.y);
-  outgoingLight+=streak*diffuseColor.rgb*.75;
+  outgoingLight+=streak*diffuseColor.rgb*.53;
+  outgoingLight*=.73+clamp(diffuseColor.g*8.,.05,.48);
   #include <opaque_fragment>`,
         );
   };
+  windowShadows(m);
   const surface = new T.Mesh(new T.PlaneGeometry(640000, 640000), m);
   surface.rotation.x = -Math.PI / 2;
   surface.receiveShadow = true;

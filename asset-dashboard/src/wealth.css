@@ -736,3 +736,198 @@
     min-height: 28px;
   }
 }
+
+/* V3 overview. Keep the latest balance visible while the WebGL module loads. */
+.summary.wv-summary {
+  grid-template-columns: minmax(0, 2.55fr) minmax(255px, 1fr);
+}
+.wv-summary .summary-stats {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(3, 1fr);
+}
+.wv-summary .summary-stats .metric:nth-child(n) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+.wv-vault.wv-cover[open] {
+  height: 100%;
+  min-height: clamp(348px, 28vw, 466px);
+  aspect-ratio: auto;
+  border: 1px solid #c8e9ff29;
+  background: #142029 url('/materials/glass-blue.webp') center/cover;
+}
+.wv-cover .wv-stage {
+  pointer-events: none;
+}
+.wv-cover .wv-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(95deg, #0a161cf5 0%, #0e1d24d9 23%, #0b18204d 47%, transparent 70%),
+    radial-gradient(ellipse at left bottom, #396a7582, transparent 56%);
+}
+.wv-cover .wv-wait {
+  left: 18%;
+  color: #a8beca;
+}
+.wv-cover .wv-caption {
+  position: absolute;
+  top: 22%;
+  left: 4%;
+  color: #f0f6f8;
+}
+.wv-cover .label {
+  font-size: var(--font-body);
+  color: #d0e0e3;
+}
+.wv-cover .wealth-meta {
+  margin-top: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--font-caption);
+}
+.wv-cover .wv-total {
+  display: flex;
+  align-items: baseline;
+  line-height: 1;
+  letter-spacing: -0.018em;
+  font-weight: 500;
+  font-size: min(calc(71cqw / var(--digits)), var(--font-hero));
+  margin-top: var(--space-4);
+}
+.wv-total > span:first-child {
+  font-size: 65%;
+  margin-right: var(--space-2);
+  color: #c2dbe0;
+}
+.wv-digit {
+  display: inline-block;
+  overflow: hidden;
+  height: 1em;
+  width: 0.61em;
+  text-align: center;
+  align-self: center;
+}
+.wv-reel {
+  position: relative;
+  display: block;
+  line-height: 1em;
+  height: 1em;
+}
+.wv-reel::before {
+  content: attr(data-roll);
+  position: absolute;
+  inset: auto 0 100%;
+  white-space: pre;
+  line-height: 1em;
+  user-select: none;
+}
+.wv-cover button.wv-enter {
+  position: absolute;
+  left: 4%;
+  bottom: 14%;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  border-radius: var(--radius-pill);
+  border: 1px solid #a1d0df50;
+  background: #283e48a1;
+  font-size: var(--font-body);
+  color: #daeff9;
+  backdrop-filter: blur(16px);
+  padding: 0 var(--space-4);
+  height: 42px;
+}
+.wv-enter svg:last-child {
+  margin-left: var(--space-1);
+  color: #a0c2d3;
+}
+.wv-cover button.wv-enter:hover {
+  background: #39596b;
+}
+.wv-vault button.wv-leave {
+  right: calc(var(--space-v) + 50px);
+}
+@media (max-width: 1100px) {
+  .summary.wv-summary {
+    grid-template-columns: 1fr;
+  }
+  .wv-summary .summary-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+  .wv-summary .summary-stats .metric:nth-child(n) {
+    grid-column: auto;
+  }
+}
+@media (max-width: 700px) {
+  .wv-summary .summary-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wv-summary .summary-stats .metric:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  .wv-summary .wv-cover[open] {
+    height: clamp(420px, 122vw, 565px);
+    min-height: 0;
+  }
+}
+@container (max-width:540px) {
+  .wv-cover .wv-caption {
+    top: var(--space-4);
+    left: 5%;
+  }
+  .wv-cover .wv-total {
+    font-size: min(calc(119cqw / var(--digits)), var(--font-display));
+    margin-top: var(--space-2);
+  }
+  .wv-cover .wv-stage::after {
+    background: linear-gradient(
+      #0a151df2,
+      #0b1820c7 16%,
+      transparent 40%,
+      transparent 85%,
+      #0a151d9c
+    );
+  }
+  .wv-cover .wealth-meta {
+    margin-top: var(--space-2);
+  }
+  .wv-cover button.wv-enter {
+    top: var(--space-3);
+    right: 4%;
+    bottom: auto;
+    left: auto;
+    font-size: var(--font-caption);
+    height: 34px;
+    padding: 0 var(--space-3);
+    min-height: 0;
+  }
+  .wv-cover .wv-wait {
+    left: 0;
+    top: 60%;
+  }
+  .wv-full .wv-money {
+    font-size: min(7.7cqw, var(--font-display));
+  }
+}
+
+.wv-summary .summary-stats .metric:nth-child(n) strong {
+  margin: 0;
+}
+@media (max-width: 700px) {
+  .app[data-theme] .wv-summary .summary-stats .metric strong {
+    font-size: var(--font-section);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .wv-summary .summary-stats .metric:nth-child(n) {
+    padding: var(--space-3);
+  }
+}

@@ -9,6 +9,7 @@ export function deskShare(fen: number, natural = false) {
 }
 export type Part = { id: string; name: string; amount: number };
 export type Display = {
+  cover?: boolean;
   parts: Part[];
   focus: string;
   single: boolean;
