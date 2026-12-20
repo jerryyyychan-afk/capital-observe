@@ -3,7 +3,7 @@ export const presentation = {
   "sourceHashes": {
     "src/App.tsx": "a1d9b0b28dca707d54dc81a0d256172ec14c1dde04a95a06bb5fbad481bd1cdc",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
-    "src/Vault.tsx": "a2b32b210a516d0f71592f5ea71acb031355408c4a9f2f94e7c38d9470586fab",
+    "src/Vault.tsx": "a6fd73431685f6cd73b7f61b07b37679569e67bfa6d80c742e071c67eebc631f",
     "src/Blueprint.tsx": "2e14c9ff96bf3ee2d4a0f2ce3c5c59dc864852b1a027bc6a2be28d792eb8215c"
   },
   "components": {
@@ -856,12 +856,32 @@ export const presentation = {
         "等值体量 · 二维视图",
         "·",
         "目标",
-        "正在准备桌面…"
+        "正在准备桌面…",
+        "桌面",
+        "×",
+        "cm",
+        "纸叠占地",
+        "%"
       ],
       "attributes": [
         {
           "name": "aria-label",
           "source": "\"等值百元纸币三维场景，拖动旋转，滚轮或双指缩放，双击复位\"",
+          "dynamic": false
+        },
+        {
+          "name": "title",
+          "source": "\"按实物纸叠底面积计算，不计间隙\"",
+          "dynamic": false
+        },
+        {
+          "name": "title",
+          "source": "\"近看纸张\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"近看纸张\"",
           "dynamic": false
         },
         {

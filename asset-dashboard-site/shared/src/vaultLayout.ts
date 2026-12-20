@@ -1,5 +1,10 @@
+export const DESK = { width: 1120, depth: 640 } as const;
 // All amounts are fen, all world coordinates are millimetres.
 export const BUNDLE = 1_000_000;
+export function deskShare(fen: number) {
+  const slots = Math.min(20, Math.ceil(fen / BUNDLE));
+  return (slots * 155 * 77) / (DESK.width * DESK.depth);
+}
 export type Part = { id: string; name: string; amount: number };
 export type Display = {
   parts: Part[];

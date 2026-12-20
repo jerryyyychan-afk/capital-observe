@@ -18,6 +18,9 @@ for (const file of [
   'Blueprint.tsx',
   'wealth.ts',
   'vaultArt.ts',
+  'vaultPaper.ts',
+  'vaultDesk.ts',
+  'vaultLens.ts',
   'vaultScene.ts',
   'vaultLayout.ts',
   'wealth.css',
@@ -72,6 +75,7 @@ for (const name of [
 mkdirSync(path.join(target, 'shared/tests/helpers'), { recursive: true });
 for (const name of [
   'wealth.test.ts',
+  'vault.test.ts',
   'execution.test.ts',
   'execution-mcp.test.ts',
   'mcp.test.ts',

@@ -135,11 +135,60 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: var(--radius-control);
-  background: radial-gradient(ellipse, #382f29, #191413);
+  background: radial-gradient(ellipse, #213342, #091016);
   height: clamp(330px, 40vw, 585px);
 }
 .wv-full .wv-stage {
   height: clamp(380px, calc(100dvh - 260px), 84dvh);
+}
+.wv-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse closest-side,
+    transparent 65%,
+    #03091008 100%,
+    #03091080 160%
+  );
+  box-shadow: inset 0 0 0 1px #c4e4ff18;
+  border-radius: inherit;
+}
+.wv-scale {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  z-index: 1;
+  font-size: var(--font-caption);
+  line-height: var(--leading-body);
+  color: #d4e8f6;
+  text-shadow: 0 1px 4px #030910;
+  pointer-events: none;
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-2);
+  background: #0e171f96;
+  backdrop-filter: blur(12px);
+}
+.wv-scale i::after {
+  content: ' · ';
+}
+@media (max-width: 760px) {
+  .wv-scale {
+    top: var(--space-2);
+    left: var(--space-2);
+  }
+  .wv-scale i {
+    display: block;
+  }
+  .wv-scale i::after {
+    content: none;
+  }
+  .wv-stage .wv-tools {
+    gap: var(--space-1);
+    right: var(--space-2);
+    top: var(--space-2);
+  }
 }
 .wv-stage canvas {
   display: block;
@@ -168,8 +217,8 @@
 }
 .wv-tools button,
 .wv-caption {
-  background: #14100ecd;
-  color: #faf3e9;
+  background: #0e171fbb;
+  color: #d5e6f1;
   border: 1px solid #ffffff28;
   backdrop-filter: blur(10px);
 }
@@ -436,5 +485,15 @@
     padding: 0;
     border: 0;
     background: none;
+  }
+}
+
+@media (max-width: 365px) {
+  .wv-stage .wv-tools button {
+    width: var(--control-compact);
+    height: var(--control-compact);
+  }
+  .wv-stage .wv-scale {
+    padding-inline: var(--space-1);
   }
 }

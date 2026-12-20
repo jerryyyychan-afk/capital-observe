@@ -1,25 +1,11 @@
+import { lens } from './vaultLens';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { paper, walnut, ruler, seed } from './vaultArt';
+import { paper, studio, ruler, seed } from './vaultArt';
 import { layout, pile, type Display } from './vaultLayout';
 
-function noteGeometry() {
-  const geo = new RoundedBoxGeometry(155, 10, 77, 1, 0.64);
-  const { position: p, normal: n, uv } = geo.attributes;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) / 155 + 0.5,
-      z = p.getZ(i) / 77 + 0.5,
-      y = 0.5 - p.getY(i) / 10;
-    const top = Math.abs(n.getY(i)) > 0.65,
-      end = Math.abs(n.getX(i)) > 0.65;
-    uv.setXY(
-      i,
-      top ? x : end ? z : x,
-      1 - (top ? z * 766 + 1 : (end ? 905 : 785) + y * 110) / 1024,
-    );
-  }
-  return geo;
-}
+import { bundleGeometry, finishPaper } from './vaultPaper';
+import { writingDesk } from './vaultDesk';
 type Tower = ReturnType<typeof layout>['towers'][number] & { dim: number; target: number };
 const tau = Math.PI * 2,
   rad = Math.PI / 180;
@@ -36,11 +22,12 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     reduced = matchMedia('(prefers-reduced-motion: reduce)');
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.type = T.VSMShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
-  scene.background = new T.Color(0x211816);
-  scene.fog = new T.FogExp2(0x241c1a, 0.000124);
+  scene.background = new T.Color(0x111b26);
+  scene.fog = new T.FogExp2(0x101e2c, 0.000084);
+  const optics = mobile.matches ? undefined : lens(renderer, cam);
   const maps = new Set<T.Texture>(),
     mats = new Set<T.Material>(),
     geos = new Set<T.BufferGeometry>();
@@ -71,34 +58,19 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     parent.add(o);
     return o;
   }
-  const wood = tex(walnut());
-  wood.wrapS = wood.wrapT = T.RepeatWrapping;
-  wood.repeat.set(18, 18);
-  const surface = mat(0xffffff, 0.54);
-  surface.map = wood;
-  surface.bumpMap = wood;
-  surface.bumpScale = 0.24;
-  // Sun through a tall window, with defocused mullions and ambient falloff.
-  surface.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <map_fragment>',
-      `#include <map_fragment>
-  vec2 desk=(vMapUv.xy-9.)*1760.;
-  float q=desk.x+.42*desk.y;
-  float windowLight=.42+.58*(1.-smoothstep(425.,710.,abs(q+130.)));
-  windowLight*=.56+.44*smoothstep(10.,73.,abs(q+336.));
-  windowLight*=.68+.32*smoothstep(10.,85.,abs(desk.y-.21*desk.x-300.));
-  diffuseColor.rgb*=windowLight*(.45+.55*(1.-smoothstep(180.,1100.,length(desk))));`,
-    );
-  };
-  const desk = add(scene, new T.PlaneGeometry(31680, 31680), surface);
-  desk.rotation.x = -Math.PI / 2;
-  desk.castShadow = false;
-  const sun = new T.DirectionalLight(0xffe4ca, 2.55);
-  sun.position.set(-740, 1240, -440);
+  const desk = writingDesk(scene, tex);
+  const env = tex(studio());
+  env.mapping = T.EquirectangularReflectionMapping;
+  scene.environment = env;
+  scene.environmentIntensity = 0.54;
+  const sun = new T.DirectionalLight(0xffe9ce, 2.53);
+  sun.position.set(-960, 1370, -680);
   sun.castShadow = true;
   const shadow = sun.shadow;
-  shadow.mapSize.setScalar(mobile.matches ? 1024 : 2048);
+  shadow.mapSize.setScalar(mobile.matches ? 768 : 1536);
+  shadow.blurSamples = 10;
+  shadow.radius = mobile.matches ? 5 : 11;
+  shadow.intensity = 0.93;
   shadow.bias = -0.00018;
   shadow.normalBias = 0.45;
   Object.assign(shadow.camera, {
@@ -110,10 +82,13 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     far: 3500,
   });
   shadow.camera.updateProjectionMatrix();
-  scene.add(sun, new T.HemisphereLight(0xfff6ef, 0x957773, 1.28));
-  const fill = new T.DirectionalLight(0xc5ddff, 0.82);
+  scene.add(sun, new T.HemisphereLight(0xfff4e9, 0xb19582, 0.64));
+  const fill = new T.DirectionalLight(0xc4dfff, 0.52);
   fill.position.set(360, 390, 650);
   scene.add(fill);
+  const rim = new T.DirectionalLight(0xb3e2ff, 1.12);
+  rim.position.set(330, 270, -850);
+  scene.add(rim);
   const props = new T.Group();
   scene.add(props);
   function contact(parent: T.Object3D, w: number, d: number, x: number, z: number, round = false) {
@@ -121,8 +96,8 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     c.width = 256;
     c.height = 128;
     const g = c.getContext('2d')!;
-    g.filter = 'blur(9px)';
-    g.fillStyle = '#180a05da';
+    g.filter = 'blur(12px)';
+    g.fillStyle = '#030509ee';
     g.beginPath();
     if (round) g.ellipse(128, 64, 99, 49, 0, 0, tau);
     else g.roundRect(18, 14, 220, 100, 10);
@@ -142,8 +117,8 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
   // A stoneware espresso cup, glazed lip, coffee and saucer. 132 mm diameter.
   const cup = new T.Group();
   props.add(cup);
-  cup.position.set(-448, 0, 14);
-  const ceramic = mat(0xeaddc9, 0.23);
+  cup.position.set(-473, -4, 72);
+  const ceramic = mat(0x344854, 0.19);
   const lathe = (profile: number[][], m: T.MeshStandardMaterial) =>
     add(
       cup,
@@ -184,12 +159,14 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     ceramic,
   );
   add(cup, new T.TorusGeometry(16, 4.3, 12, 42), ceramic, -39, 40, 0).scale.y = 1.15;
-  add(cup, new T.CylinderGeometry(31, 31, 1, 64), mat(0x321406, 0.14), 0, 53);
+  add(cup, new T.CylinderGeometry(31, 31, 1, 64), mat(0x231307, 0.08), 0, 53);
   add(cup, new T.TorusGeometry(30, 1.3, 10, 60), mat(0xb66532), 0, 53).rotation.x = Math.PI / 2;
+  add(cup, new T.TorusGeometry(34.48, 0.86, 10, 72), mat(0xe7c497, 0.2, 0.54), 0, 63.8).rotation.x =
+    Math.PI / 2;
   contact(cup, 164, 162, 0, 0, true);
   const pen = new T.Group();
   props.add(pen);
-  pen.position.set(413, 6, -40);
+  pen.position.set(465, 1.7, 32);
   pen.rotation.set(Math.PI / 2, 0, -0.34);
   const brass = mat(0xd3a25a, 0.22, 0.48),
     onyx = mat(0x202127, 0.26, 0.32);
@@ -203,7 +180,9 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
   ] as const)
     add(pen, new T.CylinderGeometry(r1, r2, h, 32), m, 0, y);
   add(pen, new RoundedBoxGeometry(3, 33, 2, 2, 0.8), brass, 0, 44, -6);
-  contact(props, 23, 158, 413, -40).rotation.z = 0.34;
+  const penShade = contact(props, 25, 158, 465, 32);
+  penShade.position.y = -3.85;
+  penShade.rotation.z = 0.34;
   const column = new T.Group();
   scene.add(column);
   const door = mat(0x564238),
@@ -221,8 +200,15 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     note = mat(0xffffff, 0.81);
   note.map = bank;
   note.bumpMap = bank;
-  note.bumpScale = 0.08;
-  const geo = noteGeometry();
+  note.bumpScale = 0.32;
+  finishPaper(note);
+  const geo = bundleGeometry();
+  const pageGeo = bundleGeometry(true);
+  geos.add(pageGeo);
+  const leaves = new T.InstancedMesh(pageGeo, note, 600);
+  leaves.frustumCulled = false;
+  leaves.receiveShadow = true;
+  scene.add(leaves);
   const glass = new T.MeshBasicMaterial({
     color: 0xb7e6eb,
     transparent: true,
@@ -241,7 +227,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
   [edges, geo, glassGeo].forEach((g) => geos.add(g));
   [note, glass, edgeMat].forEach((m) => mats.add(m));
   const outlines: T.LineSegments[] = [];
-  const ao = contact(scene, 186, 97, 0, 0);
+  const ao = contact(scene, 211, 118, 0, 0);
   scene.remove(ao);
   let cash = new T.InstancedMesh(geo, note, 512);
   cash.castShadow = cash.receiveShadow = true;
@@ -259,7 +245,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     to: Tower[] = [],
     live: Tower[] = [],
     start = 0;
-  let yaw = 0.42,
+  let yaw = 0.31,
     pitch = 35 * rad,
     zoom = 1,
     dyaw = yaw,
@@ -280,14 +266,15 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
   function update(next: Display) {
     const reset = next.single !== config.single;
     if (reset) {
-      dyaw = next.single ? 0.13 : 0.42;
+      dyaw = next.single ? 0.13 : 0.31;
       dpitch = (next.single ? 10 : 35) * rad;
       dzoom = 1;
     }
-    const changed = next.focus !== config.focus;
+    const changed = next.focus !== config.focus || next.parts.length !== config.parts.length;
     if (changed) dzoom = 1;
     config = next;
     plan = layout(next);
+    desk.resize(next.single, plan.width, plan.depth + (plan.focus ? 760 : 0));
     column.visible = next.single;
     props.visible = !next.single && next.parts.length === 1;
     const mh = Math.max(2200, Math.ceil(plan.height / 500) * 500 + 100);
@@ -338,6 +325,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
       scene.add(cash);
     }
     let idx = 0,
+      exposed = 0,
       empty = 0,
       shadowIndex = 0;
     for (const t of live) {
@@ -366,7 +354,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
           temp.updateMatrix();
           cash.setMatrixAt(idx, temp.matrix);
           const brightness =
-            (0.89 + rnd() * 0.15) * t.dim * (0.7 + 0.3 * Math.min(1, (y + 12) / 58));
+            (0.81 + rnd() * 0.22) * t.dim * (0.46 + 0.54 * Math.min(1, (y + 12) / 96));
           cash.setColorAt(
             idx,
             color.setRGB(
@@ -375,6 +363,10 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
               brightness * (0.93 + rnd() * 0.1),
             ),
           );
+          if (y + 10 >= h && exposed < leaves.instanceMatrix.count) {
+            leaves.setMatrixAt(exposed, temp.matrix);
+            leaves.setColorAt(exposed++, color);
+          }
           ids[idx++] = t.id;
         }
         if (goal > h) {
@@ -397,6 +389,9 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     }
     for (let i = shadowIndex; i < shadows.length; i++) shadows[i].visible = false;
     for (let i = empty; i < outlines.length; i++) outlines[i].visible = false;
+    leaves.count = exposed;
+    leaves.instanceMatrix.needsUpdate = true;
+    if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
     cash.count = idx;
     cash.instanceMatrix.needsUpdate = true;
     cash.boundingSphere = null;
@@ -437,16 +432,24 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     const w = focused && !fixed ? 355 : plan.width,
       d = focused && !fixed ? 255 : plan.depth;
     const height = fixed ? 160 : (focused?.height ?? plan.height);
+    const tabletop = !config.single && config.parts.length === 1;
     const fit = config.single
       ? Math.max(metric * 2.04, 3200 / cam.aspect)
       : Math.max(
-          200,
+          tabletop ? Math.max(1410, 2010 / cam.aspect) : 200,
           ((w * 0.93 + d * 0.5) * 2.23) / cam.aspect,
           (d * 0.52 + w * 0.27 + Math.max(100, height) * 0.79) * 2.42,
         );
-    const y = config.single ? metric * 0.48 : height * 0.45;
-    const center = config.single ? 407 : 0,
-      z = focused?.z ?? 0;
+    const y = config.single
+      ? metric * 0.48
+      : tabletop
+        ? Math.max(-48, height * 0.55 - 104) +
+          Math.min(1, Math.max(0, zoom - 1)) * Math.min(130, 55 + height * 0.64)
+        : height * 0.45;
+    const occupied = tabletop ? Math.min(20, Math.ceil(config.parts[0].amount / 1e6)) : 0;
+    const shift = occupied && occupied < 20 ? T.MathUtils.smoothstep(zoom, 1, 2) : 0;
+    const center = config.single ? 407 : (Math.min(4, occupied) - 4) * 79.5 * shift,
+      z = focused?.z ?? (Math.ceil(occupied / 4) - 5) * 40.5 * shift;
     const minDist = config.single
       ? 460
       : Math.max(300, (Math.max(0, (focused?.height ?? plan.height) - y) + 28) / Math.sin(pitch));
@@ -467,7 +470,8 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
       tz + dist * Math.cos(yaw) * Math.cos(pitch),
     );
     cam.lookAt(tx, ty, tz);
-    renderer.render(scene, cam);
+    if (optics && tabletop && !mobile.matches) optics.draw(scene, dist, zoom);
+    else renderer.render(scene, cam);
     if (moving) invalidate();
   }
   const pointers = new Map<number, T.Vector2>();
@@ -487,7 +491,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     const [a, b] = [...pointers.values()];
     return b ? a.distanceTo(b) : 0;
   }
-  const clampZoom = (n: number) => T.MathUtils.clamp(n, 0.5, config.single ? 3 : 2.55);
+  const clampZoom = (n: number) => T.MathUtils.clamp(n, 0.5, config.single ? 3 : 3.8);
   on('pointerdown', (e) => {
     if (e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
@@ -547,7 +551,7 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     invalidate();
   });
   function reset() {
-    dyaw = config.single ? 0.13 : 0.42;
+    dyaw = config.single ? 0.13 : 0.31;
     dpitch = (config.single ? 10 : 35) * rad;
     dzoom = 1;
     invalidate();
@@ -565,7 +569,11 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
     cam.aspect = w / h;
     cam.updateProjectionMatrix();
     renderer.setPixelRatio(
-      Math.min(devicePixelRatio, mobile.matches ? 1.25 : 1.7, Math.sqrt(2800000 / (w * h))),
+      Math.min(
+        Math.max(1.25, devicePixelRatio),
+        mobile.matches ? 1.4 : 1.7,
+        Math.sqrt(1900000 / (w * h)),
+      ),
     );
     renderer.setSize(w, h, false);
     invalidate();
@@ -585,6 +593,12 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
       dirty = true;
       update(next);
     },
+    inspect() {
+      dyaw = 0.54;
+      dpitch = 0.435;
+      dzoom = 2.68;
+      invalidate();
+    },
     reset,
     dispose() {
       dead = true;
@@ -594,10 +608,13 @@ export function mount(canvas: HTMLCanvasElement, initial: Display, select: (id: 
       vis.disconnect();
       cash.dispose();
       future.dispose();
+      leaves.dispose();
+      desk.dispose();
       maps.forEach((x) => x.dispose());
       geos.forEach((x) => x.dispose());
       mats.forEach((x) => x.dispose());
       shadow.dispose();
+      optics?.dispose();
       scene.clear();
       renderer.dispose();
       renderer.forceContextLoss();

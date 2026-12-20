@@ -12,14 +12,14 @@ export function seed(n: number) {
   };
 }
 export function paper() {
-  const g = surface(1536, 1024),
+  const g = surface(1536, 1536),
     rand = seed(513);
   const grad = g.createLinearGradient(0, 0, 1450, 760);
   ['#e8878b', '#ffc9bb', '#eb8791', '#faceaf', '#d55267'].forEach((c, i) =>
     grad.addColorStop(i / 4, c),
   );
   g.fillStyle = grad;
-  g.fillRect(0, 0, 1536, 1024);
+  g.fillRect(0, 0, 1536, 1536);
   function line(points: number[][], color: string, size = 1) {
     g.beginPath();
     for (const [x, y] of points) g.lineTo(x, y);
@@ -111,57 +111,91 @@ export function paper() {
   print('C A P I T A L    O B S E R V E R', 100, 691, 26, '#8c2137', 'serif');
   print('100', 1180, 688, 164, '#ffe8ce');
   print('示意券  ·  非流通', 858, 677, 31, '#ffe1c5', 'serif');
-  // Long and short cut edges use different strips of the same atlas.
-  for (let y = 784; y < 1024; y++) {
-    const v = Math.floor(rand() * 35 + (y % 3 ? 0 : 35));
-    g.fillStyle = 'rgb(' + (250 - v * 0.5) + ',' + (208 - v) + ',' + (186 - v * 0.77) + ')';
-    g.fillRect(0, y, 1536, 1);
-    for (let i = 0; i < 18; i++) {
-      g.fillStyle = rand() > 0.5 ? '#fff3d436' : '#82153325';
-      g.fillRect(rand() * 1536, y, rand() * 340, 1);
+  // Fine exposed cut edges with irregular gatherings and faint traces of ink.
+  for (const top of [782, 902]) {
+    g.fillStyle = '#e5d4c6';
+    g.fillRect(0, top, 1536, 120);
+    for (let i = 0; i < 110; i++) {
+      const y = top + i,
+        value = rand();
+      line(
+        series(50, (j) => [j * 32, y + Math.sin(i * 0.15 + j * 0.11) * 1.8 + rand() * 0.55]),
+        value < 0.16 ? '#89525a9a' : value < 0.4 ? '#b89681b0' : '#fff9eaec',
+        0.65 + rand() * 0.65,
+      );
+      for (let j = 0; j < 8; j++) {
+        g.fillStyle = rand() > 0.44 ? '#fff6df99' : '#a74b5966';
+        g.fillRect(rand() * 1536, y, rand() * 405, 0.8);
+      }
     }
-  }
-  for (const top of [784, 904]) {
-    const d = g.createLinearGradient(0, top, 0, top + 112);
-    d.addColorStop(0, '#681325a0');
-    d.addColorStop(0.08, '#95112724');
-    d.addColorStop(0.72, '#6e091811');
-    d.addColorStop(1, '#541020be');
+    for (let k = 0; k < 4; k++) {
+      const x = rand() * 1536,
+        w = 28 + rand() * 200;
+      const wash = g.createLinearGradient(x - w, 0, x + w, 0);
+      wash.addColorStop(0, '#9b2a4000');
+      wash.addColorStop(0.5, '#ae41552d');
+      wash.addColorStop(1, '#9b2a4000');
+      g.fillStyle = wash;
+      g.fillRect(x - w, top, w * 2, 120);
+    }
+    const d = g.createLinearGradient(0, top + 4, 0, top + 111);
+    for (const [t, c] of [
+      [0, '#4e1e28b3'],
+      [0.023, '#9f243774'],
+      [0.07, '#e2abc500'],
+      [0.37, '#f7e8d722'],
+      [0.8, '#b88a660c'],
+      [0.96, '#5c333343'],
+      [1, '#331223ca'],
+    ] as const)
+      d.addColorStop(t, c);
     g.fillStyle = d;
-    g.fillRect(0, top, 1536, 112);
+    g.fillRect(0, top, 1536, 120);
   }
-  // Paper wrapper with pressed edges and a subtle registration mark.
-  const band = g.createLinearGradient(655, 0, 881, 0);
-  [
-    '#51212500',
-    '#6021259e',
-    '#e1d5c6',
-    '#fffff7',
-    '#faf5ea',
-    '#e2d5bf',
-    '#52151888',
-    '#52151800',
-  ].forEach((color, i) => band.addColorStop([0, 0.05, 0.06, 0.11, 0.85, 0.94, 0.95, 1][i], color));
-  g.fillStyle = band;
-  g.fillRect(655, 0, 226, 900);
-  for (const x of [685, 850]) {
-    g.fillStyle = '#a47555';
-    g.fillRect(x, 0, 2, 898);
+  // Warm cotton stock, engraved rules and a two-colour counting stamp on the wrapper.
+  g.fillStyle = '#fffaed';
+  g.fillRect(0, 1030, 1536, 506);
+  for (const y of [1150, 1409]) {
+    g.fillStyle = '#53778a';
+    g.fillRect(0, y, 1536, 5);
+    g.fillStyle = '#7b97a2';
+    g.fillRect(0, y + 10, 1536, 2);
   }
+  for (let i = 0; i < 27; i++) {
+    line(
+      series(241, (j) => [j * 6.4, 1280 + 88 * Math.sin(j * 0.2 + i * 0.2) * Math.sin(j * 0.047)]),
+      '#7794a63d',
+      1.6,
+    );
+  }
+  print('10 000', 520, 1329, 137, '#425f72', 'Georgia');
+  print('CAPITAL   /   100', 550, 1378, 29, '#627b8a', 'Arial');
   g.save();
-  g.translate(784, 573);
-  g.rotate(-Math.PI / 2);
-  print('10 000', 0, 0, 106, '#aa5249');
+  g.translate(1160, 1285);
+  g.rotate(-0.08);
+  g.strokeStyle = '#af4c47';
+  g.lineWidth = 6;
+  g.strokeRect(-82, -65, 164, 130);
+  print('封  签', -65, 19, 53, '#af4c47', 'serif');
   g.restore();
-  const pixels = g.getImageData(0, 0, 1536, 1024);
+  for (const x of [170, 1315]) {
+    const d = g.createLinearGradient(x - 32, 0, x + 32, 0);
+    d.addColorStop(0, '#83604500');
+    d.addColorStop(0.44, '#7055363d');
+    d.addColorStop(0.55, '#ffffff8a');
+    d.addColorStop(1, '#83604500');
+    g.fillStyle = d;
+    g.fillRect(x - 32, 1100, 64, 342);
+  }
+  const pixels = g.getImageData(0, 0, 1536, 1536);
   for (let i = 0; i < pixels.data.length; i += 4) {
     const n = (rand() - 0.5) * 32;
     for (let c = 0; c < 3; c++) pixels.data[i + c] += n;
   }
   g.putImageData(pixels, 0, 0);
-  for (let i = 0; i < 4500; i++)
+  for (let i = 0; i < 14500; i++)
     ((g.fillStyle = i % 2 ? '#fff6da48' : '#97283232'),
-      g.fillRect(rand() * 1536, rand() * 1024, rand() * 7, 1));
+      g.fillRect(rand() * 1536, rand() * 1536, rand() * 11, 0.7));
   return g.canvas;
 }
 export function walnut() {
@@ -175,7 +209,7 @@ export function walnut() {
     return grain[i & 8191] + (grain[(i + 1) & 8191] - grain[i & 8191]) * (t - i);
   };
   for (let y = 0; y < size; y++) {
-    const plank = Math.floor(y / 128),
+    const plank = Math.floor(y / 512),
       tone = grain[plank] * 17;
     for (let x = 0; x < size; x++) {
       const a = (x / size) * 6.283185,
@@ -194,11 +228,11 @@ export function walnut() {
         noise(t * 4 + x * 0.004) * 15 +
         ring * 5 +
         (rand() - 0.5) * 11 -
-        (y % 128 === 0 ? 19 : 0);
+        (y % 512 === 0 ? 19 : 0);
       const i = (y * size + x) * 4;
-      image.data[i] = 106 + v;
-      image.data[i + 1] = 67 + v * 0.78;
-      image.data[i + 2] = 46 + v * 0.6;
+      image.data[i] = 83 + v * 0.7;
+      image.data[i + 1] = 54 + v * 0.54;
+      image.data[i + 2] = 44 + v * 0.43;
       image.data[i + 3] = 255;
     }
   }
@@ -218,5 +252,54 @@ export function ruler(height: number) {
     g.fillRect(0, y - 3, major ? 82 : 34, major ? 5 : 3);
     if (major) g.fillText((mm / 1000).toFixed(1) + ' m', 95, Math.min(y + 16, 2023));
   }
+  return g.canvas;
+}
+
+// A stitched writing surface. The diffuse falloff stays fixed to the desk as the camera moves.
+export function hide() {
+  const g = surface(2048, 1280),
+    r = seed(489);
+  const d = g.createLinearGradient(0, 0, 1740, 1240);
+  d.addColorStop(0, '#425361');
+  d.addColorStop(0.38, '#273845');
+  d.addColorStop(0.8, '#1d2831');
+  d.addColorStop(1, '#2c3a46');
+  g.fillStyle = d;
+  g.fillRect(0, 0, 2048, 1280);
+  const pixels = g.getImageData(0, 0, 2048, 1280);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const n = (r() - 0.5) * 17;
+    for (let j = 0; j < 3; j++) pixels.data[i + j] += n;
+  }
+  g.putImageData(pixels, 0, 0);
+  for (const [gap, tone, w] of [
+    [15, '#0a1119', 4],
+    [18, '#82909d', 1.5],
+    [31, '#9babb8', 2],
+  ] as const) {
+    g.beginPath();
+    g.roundRect(gap, gap, 2048 - 2 * gap, 1280 - 2 * gap, 32 - gap * 0.5);
+    g.lineWidth = w;
+    g.strokeStyle = tone;
+    if (gap === 31) g.setLineDash([9, 6]);
+    g.stroke();
+  }
+  return g.canvas;
+}
+
+export function studio() {
+  const g = surface(512, 256);
+  const d = g.createLinearGradient(0, 0, 0, 256);
+  d.addColorStop(0, '#98b3ce');
+  d.addColorStop(0.52, '#374654');
+  d.addColorStop(0.7, '#121722');
+  d.addColorStop(1, '#1a1616');
+  g.fillStyle = d;
+  g.fillRect(0, 0, 512, 256);
+  g.fillStyle = '#fff6db';
+  for (let i = 0; i < 3; i++) g.fillRect(32 + i * 31, 51, 28, 76);
+  g.fillStyle = '#dbefff';
+  g.fillRect(231, 40, 26, 88);
+  g.fillRect(331, 96, 109, 9);
   return g.canvas;
 }

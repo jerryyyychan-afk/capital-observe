@@ -3,6 +3,7 @@ import {
   Maximize2,
   Minimize2,
   RotateCcw,
+  ZoomIn,
   ChevronLeft,
   ChevronRight,
   Play,
@@ -11,7 +12,7 @@ import {
 } from 'lucide-react';
 import type { State } from './domain';
 import { balances, defaultPlan, historyRange } from './wealth';
-import { physical, type Display, type Part } from './vaultLayout';
+import { DESK, deskShare, physical, type Display, type Part } from './vaultLayout';
 
 export const cash = (v: number) =>
   '¥' + (v / 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -96,6 +97,7 @@ function Stage({
       engine.current = null;
     };
   }, [fallback, select]);
+  const tabletop = !display.single && display.parts.length === 1 && !fallback;
   const max = Math.max(1, display.goal, ...display.parts.map((t) => t.amount));
   return (
     <div className="wv-stage">
@@ -121,7 +123,18 @@ function Stage({
           {!ready && <span className="wv-wait">正在准备桌面…</span>}
         </>
       )}
+      {tabletop && (
+        <span className="wv-scale" title="按实物纸叠底面积计算，不计间隙">
+          桌面 {DESK.width / 10} × {DESK.depth / 10} cm <i />
+          纸叠占地 {(deskShare(display.parts[0].amount) * 100).toFixed(1)}%
+        </span>
+      )}
       <div className="wv-tools">
+        {tabletop && (
+          <button title="近看纸张" aria-label="近看纸张" onClick={() => engine.current?.inspect()}>
+            <ZoomIn size={16} />
+          </button>
+        )}
         {!fallback && (
           <button title="重置镜头" aria-label="重置镜头" onClick={() => engine.current?.reset()}>
             <RotateCcw size={16} />
