@@ -265,7 +265,7 @@ test('page source copy comes from real React components and hides notes by defau
   const active = call('read_v2_page', { page: 'active' }).structuredContent;
   assert.match(JSON.stringify(active.data.presentation.components.ActiveAccount), /账户价值历史/);
   const product = call('read_capital_product', {}).structuredContent.data;
-  assert.deepEqual(product.catalog.versions, ['v1']);
+  assert.deepEqual(product.catalog.versions, ['v1','v3']);
   assert.deepEqual(product.catalog.browserOnly, ['capital-v2-active']);
   for (const page of ['overview', 'records', 'allocation', 'active', 'freedom']) {
     const data = call('read_v2_page', { page });

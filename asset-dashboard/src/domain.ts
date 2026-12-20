@@ -76,6 +76,7 @@ export type Settings = {
 };
 export type Version = { date: string; value: Settings };
 export type State = {
+  blueprint?: import('./wealth.ts').Plan;
   categories: Category[];
   snapshots: Snapshot[];
   flows: Flow[];

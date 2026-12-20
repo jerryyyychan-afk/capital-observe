@@ -13,7 +13,7 @@ export const pages = ['overview', 'records', 'allocation', 'active', 'freedom'] 
 export type Page = (typeof pages)[number];
 export const catalog = {
   product: '资本观察',
-  versions: ['v1'],
+  versions: ['v1','v3'],
   defaultVersion: 'v1',
   sharedCloudRecords: true,
   pages: {
@@ -29,6 +29,7 @@ export const catalog = {
     actualAndPlannedAllocation: 'implemented',
     accountHistory: 'implemented',
     sampledDrawdown: 'implemented',
+    v3: ['私人金库','资产建设计划'],
     freedomReserve: 'implemented',
     sp500Comparison: 'not_implemented',
     tradeThesisCards: 'not_implemented',

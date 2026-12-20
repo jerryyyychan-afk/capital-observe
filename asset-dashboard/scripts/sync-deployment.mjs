@@ -14,6 +14,13 @@ for (const dir of ['src', 'server'])
   mkdirSync(path.join(target, 'shared', dir), { recursive: true });
 for (const file of [
   'App.tsx',
+  'Vault.tsx',
+  'Blueprint.tsx',
+  'wealth.ts',
+  'vaultArt.ts',
+  'vaultScene.ts',
+  'vaultLayout.ts',
+  'wealth.css',
   'ExecutionPanel.tsx',
   'execution.ts',
   'china-calendar.ts',
@@ -63,7 +70,13 @@ for (const name of [
     cpSync(path.join(root, 'docs', name), path.join(target, 'docs', name));
 }
 mkdirSync(path.join(target, 'shared/tests/helpers'), { recursive: true });
-for (const name of ['execution.test.ts', 'execution-mcp.test.ts', 'mcp.test.ts', 'supplemental.test.ts'])
+for (const name of [
+  'wealth.test.ts',
+  'execution.test.ts',
+  'execution-mcp.test.ts',
+  'mcp.test.ts',
+  'supplemental.test.ts',
+])
   cpSync(path.join(root, 'tests', name), path.join(target, 'shared/tests', name));
 writeFileSync(
   path.join(target, 'shared/tests/helpers/execution-db.ts'),

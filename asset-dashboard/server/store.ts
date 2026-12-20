@@ -1,3 +1,4 @@
+import { validatePlan } from '../src/wealth.ts';
 import { DatabaseSync } from 'node:sqlite';
 import {
   mkdirSync,
@@ -101,6 +102,7 @@ export class Store {
       reservations: records('reservations'),
       policies: records('policies'),
       settings: records('settings'),
+      ...(records('blueprint').length ? {blueprint: records('blueprint')[0]} : {}),
       reconciliations: records('reconciliations'),
     });
   }
@@ -209,6 +211,7 @@ export class Store {
     for (const r of s.reservations) validateReservation(r, s);
     for (const p of s.policies) validatePolicy(p);
     for (const v of s.settings) validateSettings(v, s);
+    if (s.blueprint!==undefined) validatePlan(s.blueprint);
     for (const r of s.reconciliations)
       if (!dates.has(r.start) || !dates.has(r.end) || r.start >= r.end)
         throw new Error('现金流区间无效');
@@ -230,6 +233,7 @@ export class Store {
       for (const c of s.categories)
         this.db.prepare('INSERT INTO categories VALUES(?,?)').run(c.id, JSON.stringify(c));
       for (const snap of s.snapshots) this.putSnapshot(snap);
+      if (s.blueprint) this.record('blueprint','plan',s.blueprint);
       for (const key of [
         'flows',
         'reservations',

@@ -1,3 +1,4 @@
+import { validatePlan } from '../src/wealth.ts';
 import { allocation, validateSnapshot, validDate, type State } from '../src/domain.ts';
 import {
   validateFlow,
@@ -10,6 +11,10 @@ import {
 export function mutate(current: State, operation: string, b: any): State {
   const state = structuredClone(current);
   switch (operation) {
+    case 'blueprint':
+      validatePlan(b);
+      state.blueprint = {...b};
+      break;
     case 'snapshots': {
       if (!Array.isArray(b.snapshots) || !b.snapshots.length) throw Error('缺少资产记录');
       const dates = new Set<string>();

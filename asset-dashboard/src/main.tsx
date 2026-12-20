@@ -6,4 +6,5 @@ import './styles.css';
 import './observatory.css';
 import './prism.css';
 import './next.css';
+import './wealth.css';
 createRoot(document.getElementById('root')!).render(<App />);

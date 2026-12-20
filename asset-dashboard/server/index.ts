@@ -1,3 +1,4 @@
+import { validatePlan } from '../src/wealth.ts';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -254,6 +255,10 @@ const server = http.createServer(async (req, res) => {
           );
           break;
         }
+        case '/api/blueprint':
+          validatePlan(b);
+          store.transaction('blueprint', () => store.record('blueprint', 'plan', b));
+          break;
         case '/api/settings':
           validateSettings(b, state);
           store.transaction('settings version', () => store.record('settings', b.date, b));

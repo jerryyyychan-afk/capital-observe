@@ -1,3 +1,7 @@
+import { Vault } from './Vault';
+import { Blueprint } from './Blueprint';
+import { eligible as fireEligible } from './wealth';
+import { Eye, EyeOff } from 'lucide-react';
 import { ExecutionPanel } from './ExecutionPanel';
 import { ActiveAccount } from './ActiveAccount';
 import { livingReserve } from './capital-v2';
@@ -130,6 +134,21 @@ const pageThemes: Record<string, string> = {
   设置与数据: 'settings',
 };
 function Dashboard() {
+  const [v3, setV3] = useState(false),
+    [hidden, hide] = useState(false);
+  useEffect(() => {
+    const readVersion = () => setV3(new URLSearchParams(location.search).get('version') === 'v3');
+    readVersion();
+    window.addEventListener('popstate', readVersion);
+    return () => window.removeEventListener('popstate', readVersion);
+  }, []);
+  function version(next: boolean) {
+    const url = new URL(location.href);
+    if (next) url.searchParams.set('version', 'v3');
+    else url.searchParams.delete('version');
+    history.replaceState(history.state, '', url);
+    setV3(next);
+  }
   const cardLight = useCardLight();
   const hosted = React.useContext(Environment);
   const [state, setState] = useState<State | null>(null),
@@ -243,21 +262,38 @@ function Dashboard() {
                     : '尚无记录 · 导入截图或手动录入资产'}
               </p>
             </div>
-            {page !== '配置执行' && (
-              <button className="primary" onClick={openImport}>
-                <Plus size={17} />
-                录入资产
-              </button>
-            )}
+            <div className="wv-actions">
+              <div className="wv-choices" role="group" aria-label="界面版本">
+                <button aria-pressed={!v3} onClick={() => version(false)}>
+                  V1
+                </button>
+                <button aria-pressed={v3} title="财富具象化" onClick={() => version(true)}>
+                  V3 测试
+                </button>
+              </div>
+              {(v3 || hidden) && (
+                <button aria-label={hidden ? '显示金额' : '隐藏金额'} onClick={() => hide(!hidden)}>
+                  {hidden ? <Eye size={17} /> : <EyeOff size={17} />}
+                </button>
+              )}
+              {!hidden && page !== '配置执行' && (
+                <button className="primary" onClick={openImport}>
+                  <Plus size={17} />
+                  录入资产
+                </button>
+              )}
+            </div>
           </div>
-          {page === '配置执行' && <ExecutionPanel hosted={hosted} />}
-          {page === '配置执行' ? null : !state ? (
+          {!hidden && page === '配置执行' && <ExecutionPanel hosted={hosted} />}
+          {hidden ? (
+            <div className="empty">已隐藏金额和资产视图</div>
+          ) : page === '配置执行' ? null : !state ? (
             <div className="empty">正在读取资产数据…</div>
           ) : (
             <>
               {page === '总览' &&
                 (latest ? (
-                  <Overview state={state} latest={latest} prev={prev} />
+                  <Overview v3={v3} state={state} latest={latest} prev={prev} />
                 ) : (
                   <Empty onImport={openImport} />
                 ))}
@@ -282,7 +318,7 @@ function Dashboard() {
               )}
               {page === '主动账户' &&
                 (latest ? <ActiveAccount state={state} /> : <Empty onImport={openImport} />)}
-              {page === 'FIRE 进度' && <Fire state={state} action={action} busy={busy} />}
+              {page === 'FIRE 进度' && <Fire v3={v3} state={state} action={action} busy={busy} />}
               {page === '设置与数据' && (
                 <DataSettings state={state} action={action} busy={busy} notify={setToast} />
               )}
@@ -360,7 +396,17 @@ function Empty({ onImport }: { onImport: () => void }) {
     </div>
   );
 }
-function Overview({ state, latest, prev }: { state: State; latest: Snapshot; prev?: Snapshot }) {
+function Overview({
+  state,
+  latest,
+  prev,
+  v3,
+}: {
+  v3: boolean;
+  state: State;
+  latest: Snapshot;
+  prev?: Snapshot;
+}) {
   const [range, setRange] = useState('ALL'),
     [allHoldings, setAllHoldings] = useState(false),
     [budget, setBudget] = useState(false),
@@ -599,6 +645,7 @@ function Overview({ state, latest, prev }: { state: State; latest: Snapshot; pre
           </section>
         </div>
       </div>
+      {v3 && <Vault state={state} />}
       <section className="holdings-section">
         <Section
           title="资产明细"
@@ -1572,15 +1619,23 @@ export function LivingReserve({ state }: { state: State }) {
     </section>
   );
 }
-function Fire({ state, action, busy }: { state: State; action: Action; busy: boolean }) {
+function Fire({
+  state,
+  action,
+  busy,
+  v3,
+}: {
+  v3: boolean;
+  state: State;
+  action: Action;
+  busy: boolean;
+}) {
   const latest = state.snapshots.at(-1),
     [date, setDate] = useState(latest?.date ?? today()),
     [settings, setSettings] = useState<Settings>(settingsAt(state, date) ?? emptySettings());
   const current = latest ? settingsAt(state, latest.date) : undefined;
   const expected = latest ? expectation(state, latest) : null;
-  const eligible = latest
-    ? state.categories.filter((c) => c.fire).reduce((a, c) => a + (latest.values[c.id] ?? 0), 0)
-    : 0;
+  const eligible = latest ? fireEligible(state, latest) : 0;
   const replacement = expected != null && current?.salary ? expected / 12 / current.salary : null;
   const fixed =
     expected != null &&
@@ -1674,6 +1729,7 @@ function Fire({ state, action, busy }: { state: State; action: Action; busy: boo
           note="不是每月到账收入"
         />
       </div>
+      {v3 && latest && <Blueprint state={state} busy={busy} action={action} />}
       <section className="panel">
         <Section title="FIRE 参数" subtitle="参数按生效日期保存。历史页面使用当时有效的参数。" />
         <label className="date-field">

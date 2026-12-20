@@ -1,7 +1,7 @@
 import ts from 'typescript';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-const files=['src/App.tsx','src/ActiveAccount.tsx'];
+const files=['src/App.tsx','src/ActiveAccount.tsx','src/Vault.tsx','src/Blueprint.tsx'];
 const components={}; const hashes={};
 for(const file of files){
  const source=readFileSync(new URL('../'+file,import.meta.url),'utf8');hashes[file]=createHash('sha256').update(source).digest('hex');

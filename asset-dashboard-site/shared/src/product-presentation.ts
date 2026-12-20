@@ -1,8 +1,10 @@
 // Generated from actual frontend source; run scripts/generate-product-presentation.mjs.
 export const presentation = {
   "sourceHashes": {
-    "src/App.tsx": "3cc06a10ab3ef912e67f8016d18713ef4f25e39f9ba0f28a1b939ecafbba1f23",
-    "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791"
+    "src/App.tsx": "a1d9b0b28dca707d54dc81a0d256172ec14c1dde04a95a06bb5fbad481bd1cdc",
+    "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
+    "src/Vault.tsx": "a2b32b210a516d0f71592f5ea71acb031355408c4a9f2f94e7c38d9470586fab",
+    "src/Blueprint.tsx": "2e14c9ff96bf3ee2d4a0f2ce3c5c59dc864852b1a027bc6a2be28d792eb8215c"
   },
   "components": {
     "module": {
@@ -21,7 +23,10 @@ export const presentation = {
       "text": [
         "资本观察",
         "CNY",
+        "V1",
+        "V3 测试",
         "录入资产",
+        "已隐藏金额和资产视图",
         "正在读取资产数据…"
       ],
       "attributes": [
@@ -32,10 +37,29 @@ export const presentation = {
         },
         {
           "name": "aria-label",
+          "source": "\"界面版本\"",
+          "dynamic": false
+        },
+        {
+          "name": "title",
+          "source": "\"财富具象化\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "{hidden ? '显示金额' : '隐藏金额'}",
+          "dynamic": true
+        },
+        {
+          "name": "aria-label",
           "source": "\"关闭提示\"",
           "dynamic": false
         }
       ]
+    },
+    "version": {
+      "text": [],
+      "attributes": []
     },
     "Empty": {
       "text": [
@@ -813,6 +837,235 @@ export const presentation = {
         {
           "name": "title",
           "source": "\"交易资本独立性\"",
+          "dynamic": false
+        }
+      ]
+    },
+    "Choices": {
+      "text": [],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "{label}",
+          "dynamic": true
+        }
+      ]
+    },
+    "Stage": {
+      "text": [
+        "等值体量 · 二维视图",
+        "·",
+        "目标",
+        "正在准备桌面…"
+      ],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "\"等值百元纸币三维场景，拖动旋转，滚轮或双指缩放，双击复位\"",
+          "dynamic": false
+        },
+        {
+          "name": "title",
+          "source": "\"重置镜头\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"重置镜头\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "{full ? '退出全屏' : '全屏查看'}",
+          "dynamic": true
+        },
+        {
+          "name": "title",
+          "source": "{full ? '退出全屏' : '全屏查看'}",
+          "dynamic": true
+        }
+      ]
+    },
+    "Vault": {
+      "text": [
+        "私人金库",
+        "目标建设 ·",
+        "模拟总金融资产 ·",
+        "·",
+        "约",
+        "张百元纸币",
+        "叠",
+        "估算重量 · 体积",
+        "kg ·",
+        "L",
+        "单列高度",
+        "m",
+        "全部资产",
+        "目标",
+        "已建设",
+        "线框表示待建设部分",
+        "×",
+        "固定起点对比",
+        "·",
+        "·",
+        "较",
+        "余额变化含资金进出，不等同于投资损益。",
+        "当期备注"
+      ],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "\"私人金库\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"金库模式\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"模拟对照\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"资产范围\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"拆分层级\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"堆放方式\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"快照日期\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"镜头尺度\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"资产选择\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"上一期\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "{playing ? '暂停' : idx === last ? '重播' : '播放'}",
+          "dynamic": true
+        },
+        {
+          "name": "aria-label",
+          "source": "\"历史时间轴\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"下一期\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"播放速度\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"时间范围\"",
+          "dynamic": false
+        }
+      ]
+    },
+    "seek": {
+      "text": [],
+      "attributes": []
+    },
+    "Editor": {
+      "text": [
+        "独立保存远期假设，不影响当前配置目标、FIRE 参数或交易账本。海外宽基按两项权重分配。",
+        "保存远期规划",
+        "取消"
+      ],
+      "attributes": []
+    },
+    "Meter": {
+      "text": [],
+      "attributes": []
+    },
+    "Blueprint": {
+      "text": [
+        "资产建设计划",
+        "总金融资产 ·",
+        "年增",
+        "·",
+        "按固定净增额线性估算，不单独计入投资回报。规划假设可编辑。",
+        "目标",
+        "占比",
+        "· 目标",
+        "较上期",
+        "进取资产拆解"
+      ],
+      "attributes": [
+        {
+          "name": "label",
+          "source": "\"建设计划视图\"",
+          "dynamic": false
+        }
+      ]
+    },
+    "Simulator": {
+      "text": [
+        "（%）",
+        "仅作情景试算，不会写入资产、交易或计划。存量转换保持总额不变，未来新增资金计入总额。",
+        "资金来源",
+        "模拟投入（万元）",
+        "投入目标",
+        "年新增净资产",
+        "压力测试",
+        "本次投入的同类原有仓位同步涨跌",
+        "沪深 300 未能单列，既有部分留在板块基金中，不随压力测试变动。宽基进度仅计已知金额。",
+        "资产",
+        "当前",
+        "模拟建仓后",
+        "压力后",
+        "目标",
+        "现金回补",
+        "个月",
+        "假设全部年新增资金优先回补现金。",
+        "低于备用现金参考",
+        "，仍可模拟。",
+        "新增仓位变化",
+        "整体变化",
+        "·",
+        "压力后总资产",
+        "FIRE 年支出覆盖",
+        "压力后建设进度",
+        "较建仓后",
+        "个月"
+      ],
+      "attributes": [
+        {
+          "name": "label",
+          "source": "\"快捷金额\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"回撤情景\"",
           "dynamic": false
         }
       ]
