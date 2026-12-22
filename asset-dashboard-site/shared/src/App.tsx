@@ -405,6 +405,34 @@ function Empty({ onImport }: { onImport: () => void }) {
     </div>
   );
 }
+// On first open a chart can acquire its dimensions before its series mounts.
+// Verify the first nonzero layout once. Rebuild only a missing series, without
+// changing the user's range or scheduling retries for a one-point history.
+function TrendFrame({ count, children }: { count: number; children: React.ReactElement }) {
+  const node = useRef<HTMLDivElement>(null);
+  const [retry, setRetry] = useState(false);
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  function verify(width: number, height: number) {
+    cancelAnimationFrame(frame.current);
+    if (retry || count < 2 || width <= 0 || height <= 0) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = requestAnimationFrame(() => {
+        const chart = node.current;
+        if (!chart?.clientWidth || !chart.clientHeight) return;
+        const path = chart.querySelector<SVGPathElement>('.recharts-area-curve');
+        if (!path?.getAttribute('d') || !path.getBBox().width) setRetry(true);
+      });
+    });
+  }
+  return (
+    <div className="main-chart" ref={node}>
+      <ResponsiveContainer width="100%" height="100%" key={Number(retry)} onResize={verify}>
+        {children}
+      </ResponsiveContainer>
+    </div>
+  );
+}
 function Overview({
   state,
   latest,
@@ -572,80 +600,81 @@ function Overview({
             <span className="legend-dot" />
             资产总额 <span>单位：万元</span>
           </div>
-          <div className="main-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data} margin={{ top: 15, right: 20, bottom: 0, left: 0 }}>
-                <defs>
-                  <linearGradient id="wealth-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={v3 ? '#84eebb' : '#9cf5db'} stopOpacity={0.22} />
-                    <stop
-                      offset="70%"
-                      stopColor={v3 ? '#37bca5' : '#62b7df'}
-                      stopOpacity={v3 ? 0.095 : 0.04}
-                    />
-                    <stop offset="100%" stopColor="#62b7df" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="wealth-stroke" x1="0" y1="1" x2="1" y2="0">
-                    <stop offset="0%" stopColor={v3 ? '#72eceb' : '#86a5ff'} />
-                    <stop offset="48%" stopColor={v3 ? '#92efd9' : '#79d9ec'} />
-                    <stop offset="100%" stopColor={v3 ? '#c3ffc9' : '#d5f6a1'} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} stroke="#292b30" strokeDasharray="3 5" />
-                <XAxis
-                  hide={v3}
-                  dataKey="time"
-                  type="number"
-                  domain={['dataMin', 'dataMax']}
-                  tickFormatter={(v) => new Date(v).toISOString().slice(5, 10).replace('-', '/')}
-                  axisLine={false}
-                  tickLine={false}
-                  minTickGap={60}
-                  tick={{ fill: '#8c909b', fontSize: 'var(--font-caption)' }}
-                  dy={10}
-                />
-                <YAxis
-                  tickCount={v3 ? 7 : 5}
-                  domain={['auto', 'auto']}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#8c909b', fontSize: 'var(--font-caption)' }}
-                  tickFormatter={(v) => Number(v).toFixed(1)}
-                />
-                <Tooltip
-                  labelFormatter={(v) => new Date(Number(v)).toISOString().slice(0, 10)}
-                  contentStyle={tipStyle}
-                  formatter={(v) => [Number(v).toFixed(2) + ' 万元', '总资产']}
-                />
-                <Area
-                  isAnimationActive={false}
-                  type="linear"
-                  dataKey="total"
-                  stroke="url(#wealth-stroke)"
-                  strokeWidth={2}
-                  fill="url(#wealth-fill)"
-                  dot={(props) => {
-                    const { cx, cy, index } = props;
-                    return index === data.length - 1 || data.length < 3 ? (
-                      <g key={index}>
-                        <circle
-                          cx={cx}
-                          cy={cy}
-                          r={4}
-                          fill="#eaffcf"
-                          stroke="#141e1e"
-                          strokeWidth={2}
-                        />
-                      </g>
-                    ) : (
-                      <g key={index} />
-                    );
-                  }}
-                  activeDot={{ r: 5, fill: '#eaffcf', stroke: '#141e1e', strokeWidth: 2 }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          <TrendFrame count={data.length}>
+            <AreaChart data={data} margin={{ top: 15, right: 20, bottom: 0, left: 0 }}>
+              <defs>
+                <linearGradient id="wealth-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={v3 ? '#84eebb' : '#9cf5db'} stopOpacity={0.22} />
+                  <stop
+                    offset="70%"
+                    stopColor={v3 ? '#37bca5' : '#62b7df'}
+                    stopOpacity={v3 ? 0.095 : 0.04}
+                  />
+                  <stop offset="100%" stopColor="#62b7df" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="wealth-stroke" x1="0" y1="1" x2="1" y2="0">
+                  <stop offset="0%" stopColor={v3 ? '#72eceb' : '#86a5ff'} />
+                  <stop offset="48%" stopColor={v3 ? '#92efd9' : '#79d9ec'} />
+                  <stop offset="100%" stopColor={v3 ? '#c3ffc9' : '#d5f6a1'} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} stroke="#292b30" strokeDasharray="3 5" />
+              <XAxis
+                hide={v3}
+                dataKey="time"
+                type="number"
+                domain={['dataMin', 'dataMax']}
+                tickFormatter={(v) => new Date(v).toISOString().slice(5, 10).replace('-', '/')}
+                axisLine={false}
+                tickLine={false}
+                minTickGap={60}
+                tick={{ fill: '#8c909b', fontSize: 'var(--font-caption)' }}
+                dy={10}
+              />
+              <YAxis
+                tickCount={v3 ? 7 : 5}
+                domain={['auto', 'auto']}
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: '#8c909b', fontSize: 'var(--font-caption)' }}
+                tickFormatter={(v) => Number(v).toFixed(1)}
+              />
+              <Tooltip
+                labelFormatter={(v) => new Date(Number(v)).toISOString().slice(0, 10)}
+                contentStyle={tipStyle}
+                formatter={(v) => [Number(v).toFixed(2) + ' 万元', '总资产']}
+              />
+              {/* Draw into the chart SVG directly. The first series must not wait
+                    for a separate portal to be registered after the axes mount. */}
+              <Area
+                zIndex={0}
+                isAnimationActive={false}
+                type="linear"
+                dataKey="total"
+                stroke={v3 ? 'url(#wealth-stroke) #92efd9' : 'url(#wealth-stroke) #79d9ec'}
+                strokeWidth={2}
+                fill="url(#wealth-fill)"
+                dot={(props) => {
+                  const { cx, cy, index } = props;
+                  return index === data.length - 1 || data.length < 3 ? (
+                    <g key={index}>
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={4}
+                        fill="#eaffcf"
+                        stroke="#141e1e"
+                        strokeWidth={2}
+                      />
+                    </g>
+                  ) : (
+                    <g key={index} />
+                  );
+                }}
+                activeDot={{ r: 5, fill: '#eaffcf', stroke: '#141e1e', strokeWidth: 2 }}
+              />
+            </AreaChart>
+          </TrendFrame>
           <div className="chart-foot">
             <span>{data[0]?.date ?? '—'}</span>
             <span>不定期快照 · 连线不代表期间实际走势</span>

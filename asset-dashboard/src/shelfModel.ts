@@ -76,3 +76,44 @@ export function advance(phase: number, velocity: number, dt: number, play: boole
     velocity: velocity * decay,
   };
 }
+
+// The link is a parallelogram. Its bottom right corner must clear the amount
+// even while it crosses the caption during a long jump through the shelf.
+export type LabelBounds = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  captionRight: number;
+  captionBottom: number;
+  amountTop: number;
+};
+export function labelPose(g: Geometry, card: Pick<Position, 'x' | 'y'>, bounds: LabelBounds) {
+  const { left, top, width, height, captionRight, captionBottom, amountTop } = bounds;
+  const gap = Math.max(10, g.gap * 0.8);
+  const right = left + card.x - gap;
+  const projectedWidth = (width * g.X) / g.Z;
+  const projectedHeight = height + (width * g.Y) / g.Z;
+  const stacked = top > 0;
+  const ceiling = stacked ? captionBottom + 8 : Math.max(8, g.h * 0.033);
+  const limit = amountTop - 10;
+  const x = right - projectedWidth;
+  // Between the two columns use all available width. At the front of
+  // the stack, clear the amount vertically instead of clipping the title.
+  const free = right - captionRight - gap;
+  const above = Math.min(1, (limit - ceiling) / projectedHeight);
+  const scale = stacked ? 1 : Math.min(1, Math.max(above, free / projectedWidth));
+  const rise = stacked
+    ? 0
+    : Math.max(
+        0,
+        Math.min(1, (captionRight + gap - x + gap * 2) / (projectedWidth * (1 - above) + gap * 2)),
+      );
+  const target = top + card.y - gap * 0.8;
+  const y = target - Math.max(0, target - ceiling) * rise;
+  return {
+    x: Math.max(gap, right - projectedWidth * scale),
+    y: Math.max(ceiling, y),
+    scale,
+  };
+}

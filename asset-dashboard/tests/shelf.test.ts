@@ -9,6 +9,7 @@ import {
   geometry,
   weights,
   project,
+  labelPose,
   hit,
 } from '../src/shelfModel.ts';
 import { catalog } from '../src/steamCatalog.ts';
@@ -71,4 +72,49 @@ test('prices only accept valid CNY responses and catalogue IDs', async () => {
   assert.equal(parsePrice({ ...p, final: -1 }), null);
   assert.equal(await quote('1&cc=jp'), null);
   assert.equal(await quote('0'), null);
+});
+
+test('projected link follows the upper left corner and clears the total throughout a handoff', () => {
+  for (const w of [682, 880, 1168, 1443, 1720]) {
+    const g = geometry(0.638 * w, Math.max(300, w / 3.16));
+    for (const width of [0.16 * w, 0.21 * w]) {
+      const bounds = {
+        left: 0.362 * w,
+        top: 0,
+        captionRight: w * 0.39,
+        amountTop: g.h * 0.34,
+        captionBottom: g.h * 0.71,
+        width,
+        height: w * 0.05 + 45,
+      };
+      for (let i = 0; i <= 100; i++) {
+        const card = {
+          x: g.w * (0.03 + i * 0.009),
+          y: g.h * (0.05 + 0.58 * Math.sin((i * Math.PI) / 100)),
+        };
+        const { x, y, scale } = labelPose(g, card, bounds);
+        const right = x + ((width * g.X) / g.Z) * scale;
+        const bottom = y + (bounds.height + (width * g.Y) / g.Z) * scale;
+        assert.ok(x >= 0 && y >= 0 && scale > 0 && scale <= 1);
+        assert.ok(right < bounds.left + card.x);
+        assert.ok(x >= bounds.captionRight || bottom <= bounds.amountTop);
+      }
+    }
+  }
+});
+test('stacked shelf keeps the label below the caption', () => {
+  const g = geometry(366, 253);
+  const bounds = {
+    left: 0,
+    top: 132,
+    captionRight: 240,
+    captionBottom: 143,
+    amountTop: 50,
+    width: 122,
+    height: 85,
+  };
+  const a = labelPose(g, { x: 130, y: 15 }, bounds);
+  const b = labelPose(g, { x: 250, y: 18 }, bounds);
+  assert.ok(a.y > bounds.captionBottom && b.y > bounds.captionBottom);
+  assert.ok(Math.abs(b.x - a.x - 120) < 1e-8);
 });

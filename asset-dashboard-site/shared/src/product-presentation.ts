@@ -1,7 +1,7 @@
 // Generated from actual frontend source; run scripts/generate-product-presentation.mjs.
 export const presentation = {
   "sourceHashes": {
-    "src/App.tsx": "c4b036017fc01f5b191ef0c598172e87c159eb93220d49dbfbea47694d8e0df1",
+    "src/App.tsx": "11ffac64b591f13de311ae2c7faf99432d5ba0916b1585e63a26ef88b0ca0bba",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
     "src/Vault.tsx": "340dc06472880b3fe51b526b2ad7f452484715104ae87863600e8a57ded0eca8",
     "src/Blueprint.tsx": "2e14c9ff96bf3ee2d4a0f2ce3c5c59dc864852b1a027bc6a2be28d792eb8215c"
@@ -73,6 +73,14 @@ export const presentation = {
         "03 观察变化",
         "截图只需包含表头、日期和完整的资产行，无需截全历史。"
       ],
+      "attributes": []
+    },
+    "TrendFrame": {
+      "text": [],
+      "attributes": []
+    },
+    "verify": {
+      "text": [],
       "attributes": []
     },
     "Overview": {

@@ -1525,28 +1525,17 @@
 }
 .gs-host.wv-cover .gs-info {
   position: absolute;
-  left: 46.5%;
-  top: 8%;
-  width: 21%;
+  left: 0;
+  top: 0;
+  width: max-content;
+  min-width: 16%;
+  max-width: 21%;
   transform-origin: top left;
-  transform: var(--gs-plane);
+  transform: translateX(-200%);
   line-height: var(--leading-tight);
-  isolation: isolate;
-}
-.gs-host.wv-cover .gs-info::before {
-  content: '';
-  position: absolute;
-  inset: calc(-1 * var(--space-3));
-  pointer-events: none;
-  z-index: -1;
-  opacity: 0;
-  background: #02141df5;
-  box-shadow: 0 0 24px 12px #02141df5;
-  filter: blur(10px);
-  transition: opacity 150ms;
-}
-.gs-host.wv-cover:has(canvas[data-near-caption]) .gs-info::before {
-  opacity: 0.92;
+  text-shadow:
+    0 1px 4px #001019,
+    0 1px 10px #00101980;
 }
 .gs-info:focus-visible {
   outline: 1px solid #aaf3e7;
@@ -1576,12 +1565,21 @@
   line-height: 1.16;
   font-weight: 600;
   text-wrap: balance;
-  animation: gs-lift-in 155ms ease-out;
+}
+.gs-copy {
+  display: flex;
+  flex-direction: inherit;
+  align-items: inherit;
+  gap: inherit;
+  max-width: 100%;
+}
+.gs-host.wv-cover .gs-copy {
+  animation: gs-lift-in 240ms ease-out;
 }
 @keyframes gs-lift-in {
   from {
-    opacity: 0.55;
-    transform: translateY(var(--space-1));
+    opacity: 0;
+    transform: translateY(var(--space-2));
   }
   to {
     opacity: 1;
@@ -1650,9 +1648,8 @@
 }
 @container (max-width:900px) {
   .gs-host.wv-cover .gs-info {
-    top: 6%;
-    left: 44%;
-    width: 22%;
+    min-width: 19%;
+    max-width: 22%;
     gap: var(--space-1);
   }
   .gs-quote del {
@@ -1700,9 +1697,8 @@
     padding-inline: var(--space-2);
   }
   .gs-host.wv-cover .gs-info {
-    top: 40%;
-    left: 5%;
-    width: 37%;
+    min-width: 30%;
+    max-width: 37%;
   }
   .gs-host.wv-cover .gs-name {
     font-size: var(--font-section);
@@ -1713,10 +1709,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gs-host.wv-cover .gs-name {
+  .gs-host.wv-cover .gs-copy {
     animation: none;
   }
-  .gs-host.wv-cover .gs-info::before,
   .gs-stage::before {
     transition: none;
   }

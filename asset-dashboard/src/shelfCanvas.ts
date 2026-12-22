@@ -4,6 +4,8 @@ import {
   geometry,
   hit,
   project,
+  labelPose,
+  type LabelBounds,
   weights,
   wrap,
   type Game,
@@ -112,6 +114,45 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
   const active = () => !destroyed && visible && !document.hidden && !suspended;
   function invalidate() {
     if (active() && !frame) frame = requestAnimationFrame(draw);
+  }
+  const stage = canvas.parentElement!;
+  const caption = canvas.closest('.gs-host')!.querySelector<HTMLElement>('.wv-caption')!;
+  const total = caption.querySelector<HTMLElement>('.wv-total')!;
+  let label: HTMLElement | null = null;
+  let bounds: LabelBounds;
+  let anchor: { x: number; y: number } | undefined;
+  let flight: { from: { x: number; y: number }; start: number } | undefined;
+  function measureLabel() {
+    if (!label) return;
+    bounds = {
+      left: stage.offsetLeft,
+      top: stage.offsetTop,
+      width: label.offsetWidth,
+      height: label.offsetHeight,
+      captionRight: caption.offsetLeft + caption.offsetWidth,
+      captionBottom: caption.offsetTop + caption.offsetHeight,
+      amountTop: caption.offsetTop + total.offsetTop,
+    };
+    invalidate();
+  }
+  const labelObserver = new ResizeObserver(measureLabel);
+  function follow(slot: Position, t: number) {
+    if (!label) return;
+    // Re-target from the current on-screen location, including during fast scrubbing.
+    const f = flight && !motion.matches ? Math.min(1, (t - flight.start) / 275) : 1;
+    if (flight && f < 1) {
+      const k = f * f * (3 - 2 * f);
+      anchor = {
+        x: flight.from.x + (slot.x - flight.from.x) * k,
+        y: flight.from.y + (slot.y - flight.from.y) * k,
+      };
+    } else {
+      flight = undefined;
+      anchor = { x: slot.x, y: slot.y };
+    }
+    const { x, y, scale } = labelPose(g, anchor, bounds);
+    label.style.transform = `translate3d(${x}px,${y}px,0) matrix(${g.X / g.Z},${g.Y / g.Z},0,1,0,0) scale(${scale})`;
+    if (flight) invalidate();
   }
   function release(t: Texture) {
     if (t.sprite) t.sprite.width = 0;
@@ -231,7 +272,7 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
     if (current && focused !== current.game) {
       focused = current.game;
       events.focus(current.game);
-      canvas.toggleAttribute('data-near-caption', ready < center - 1);
+      if (anchor) flight = { from: anchor, start: t };
       canvas.parentElement?.style.setProperty('--shelf-light', current.color);
     }
     ctx.clearRect(0, 0, g.w, g.h);
@@ -256,6 +297,7 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
         if (i === ready && Math.abs(velocity) > 5) lift = Math.max(lift, 0.9);
       }
       project(g, i, phase, lift, slot);
+      if (i === ready) follow(slot, t);
       if (slot.x > g.w + pad || slot.x + g.X * g.W < -pad || slot.y > g.h + pad) continue;
       const tile = (texture.sprite ??= bake(texture, g, ratio));
       ctx.drawImage(
@@ -286,10 +328,8 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
     if (!w || !h) return;
     ratio = Math.min(2, devicePixelRatio, Math.sqrt(3400000 / (w * h)));
     g = geometry(w, h);
-    // Same projected axes as bake(), normalized to keep CSS font heights in pixels.
-    canvas
-      .closest<HTMLElement>('.gs-host')
-      ?.style.setProperty('--gs-plane', `matrix(${g.X / g.Z}, ${g.Y / g.Z}, 0, 1, 0, 0)`);
+    anchor = flight = undefined;
+    measureLabel();
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -450,6 +490,15 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
   return {
     toggle,
     step,
+    attachLabel(el: HTMLElement | null) {
+      labelObserver.disconnect();
+      label = el;
+      anchor = flight = undefined;
+      if (label) {
+        for (const node of [label, caption, total]) labelObserver.observe(node);
+        measureLabel();
+      }
+    },
     hold(value: boolean) {
       holding = value;
       if (holding) {
@@ -469,6 +518,7 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
       resume();
       abort.abort();
       resizeObserver.disconnect();
+      labelObserver.disconnect();
       observer.disconnect();
       for (const img of loading.values()) img.removeAttribute('src');
       for (const t of pool.values()) release(t);

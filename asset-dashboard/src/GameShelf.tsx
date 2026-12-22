@@ -169,9 +169,13 @@ export function GameShelf({
       window.scrollTo(0, y);
     };
   }, [full]);
+  const attachLabel = React.useCallback((el: HTMLAnchorElement | null) => {
+    engine.current?.attachLabel(el);
+  }, []);
   const info = current && (inside || full) && (
     <a
       className="gs-info"
+      ref={full ? undefined : attachLabel}
       aria-label={current.name + '，在新标签页打开 Steam 商店'}
       href={storeUrl(current.appId)}
       target="_blank"
@@ -182,13 +186,13 @@ export function GameShelf({
       onFocus={() => engine.current?.hold(true)}
       onBlur={() => engine.current?.hold(false)}
     >
-      <span className="gs-store">
-        Steam · 国区 <ArrowUpRight size={15} />
+      <span className="gs-copy" key={current.appId}>
+        <span className="gs-store">
+          Steam · 国区 <ArrowUpRight size={15} />
+        </span>
+        <span className="gs-name">{current.name}</span>
+        {inside && <Quote appId={current.appId} />}
       </span>
-      <span className="gs-name" key={current.appId}>
-        {current.name}
-      </span>
-      {inside && <Quote key={'price-' + current.appId} appId={current.appId} />}
     </a>
   );
   const value = purchasingPower(amount, average).toLocaleString('zh-CN');
