@@ -286,6 +286,10 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
     if (!w || !h) return;
     ratio = Math.min(2, devicePixelRatio, Math.sqrt(3400000 / (w * h)));
     g = geometry(w, h);
+    // Same projected axes as bake(), normalized to keep CSS font heights in pixels.
+    canvas
+      .closest<HTMLElement>('.gs-host')
+      ?.style.setProperty('--gs-plane', `matrix(${g.X / g.Z}, ${g.Y / g.Z}, 0, 1, 0, 0)`);
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);

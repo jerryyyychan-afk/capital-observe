@@ -1525,9 +1525,12 @@
 }
 .gs-host.wv-cover .gs-info {
   position: absolute;
-  left: 44.5%;
-  top: 10%;
-  width: 18.5%;
+  left: 46.5%;
+  top: 8%;
+  width: 21%;
+  transform-origin: top left;
+  transform: var(--gs-plane);
+  line-height: var(--leading-tight);
   isolation: isolate;
 }
 .gs-host.wv-cover .gs-info::before {
@@ -1560,6 +1563,41 @@
 .gs-store {
   color: #a7e7dd;
   gap: var(--space-1);
+}
+.gs-host.wv-cover :is(.gs-quote, .gs-store) {
+  font-size: clamp(var(--font-body), 1.27cqw, var(--font-section));
+}
+.gs-host.wv-cover .gs-store {
+  font-weight: 500;
+  letter-spacing: 0.065em;
+}
+.gs-host.wv-cover .gs-name {
+  font-size: clamp(var(--font-section), 2.08cqw, var(--font-display));
+  line-height: 1.16;
+  font-weight: 600;
+  text-wrap: balance;
+  animation: gs-lift-in 155ms ease-out;
+}
+@keyframes gs-lift-in {
+  from {
+    opacity: 0.55;
+    transform: translateY(var(--space-1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.gs-host.wv-cover .gs-quote strong {
+  font-size: clamp(var(--font-section), 1.63cqw, var(--font-title));
+}
+.gs-host.wv-cover .gs-quote b {
+  background: #aff5d7;
+  color: #073532;
+  text-shadow: none;
+  font-weight: 600;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-small);
 }
 .gs-info:hover .gs-store {
   color: white;
@@ -1614,6 +1652,7 @@
   .gs-host.wv-cover .gs-info {
     top: 6%;
     left: 44%;
+    width: 22%;
     gap: var(--space-1);
   }
   .gs-quote del {
@@ -1661,12 +1700,12 @@
     padding-inline: var(--space-2);
   }
   .gs-host.wv-cover .gs-info {
-    top: 45%;
-    left: 6%;
-    width: 30%;
+    top: 40%;
+    left: 5%;
+    width: 37%;
   }
-  .gs-name {
-    font-size: var(--font-body);
+  .gs-host.wv-cover .gs-name {
+    font-size: var(--font-section);
   }
   .gs-quote {
     gap: var(--space-1);
@@ -1674,6 +1713,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .gs-host.wv-cover .gs-name {
+    animation: none;
+  }
   .gs-host.wv-cover .gs-info::before,
   .gs-stage::before {
     transition: none;

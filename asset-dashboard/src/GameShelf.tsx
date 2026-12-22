@@ -185,8 +185,10 @@ export function GameShelf({
       <span className="gs-store">
         Steam · 国区 <ArrowUpRight size={15} />
       </span>
-      <span className="gs-name">{current.name}</span>
-      {inside && <Quote key={current.appId} appId={current.appId} />}
+      <span className="gs-name" key={current.appId}>
+        {current.name}
+      </span>
+      {inside && <Quote key={'price-' + current.appId} appId={current.appId} />}
     </a>
   );
   const value = purchasingPower(amount, average).toLocaleString('zh-CN');
