@@ -1,3 +1,4 @@
+import { quote } from './steam.ts';
 import { validatePlan } from '../src/wealth.ts';
 import http from 'node:http';
 import path from 'node:path';
@@ -56,6 +57,10 @@ const server = http.createServer(async (req, res) => {
         throw new Error('仅允许本地同源请求');
       if (!req.headers['content-type']?.startsWith('application/json'))
         throw new Error('请求格式无效');
+    }
+    if (url.pathname === '/api/steam' && req.method === 'GET') {
+      json(res, await quote(url.searchParams.get('appId')));
+      return;
     }
     if (url.pathname === '/api/state') {
       json(res, store.state());

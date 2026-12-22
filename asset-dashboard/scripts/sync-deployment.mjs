@@ -15,6 +15,10 @@ for (const dir of ['src', 'server'])
 for (const file of [
   'App.tsx',
   'Vault.tsx',
+  'GameShelf.tsx',
+  'steamCatalog.ts',
+  'shelfCanvas.ts',
+  'shelfModel.ts',
   'Blueprint.tsx',
   'wealth.ts',
   'vaultArt.ts',
@@ -50,6 +54,7 @@ for (const file of [
 }
 for (const file of [
   'import.ts',
+  'steam.ts',
   'validation.ts',
   'mutations.ts',
   'mcp.ts',
@@ -76,6 +81,7 @@ mkdirSync(path.join(target, 'shared/tests/helpers'), { recursive: true });
 for (const name of [
   'wealth.test.ts',
   'vault.test.ts',
+  'shelf.test.ts',
   'execution.test.ts',
   'execution-mcp.test.ts',
   'mcp.test.ts',

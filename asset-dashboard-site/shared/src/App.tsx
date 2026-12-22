@@ -1,5 +1,5 @@
 'use client';
-import { Vault } from './Vault';
+import { GameShelf, ShelfSettings } from './GameShelf';
 import { Blueprint } from './Blueprint';
 import { eligible as fireEligible } from './wealth';
 import { Eye, EyeOff } from 'lucide-react';
@@ -329,7 +329,7 @@ function Dashboard() {
                 (latest ? <ActiveAccount state={state} /> : <Empty onImport={openImport} />)}
               {page === 'FIRE 进度' && <Fire v3={v3} state={state} action={action} busy={busy} />}
               {page === '设置与数据' && (
-                <DataSettings state={state} action={action} busy={busy} notify={setToast} />
+                <DataSettings v3={v3} state={state} action={action} busy={busy} notify={setToast} />
               )}
             </>
           )}
@@ -536,7 +536,7 @@ function Overview({
     <div className={v3 ? 'overview wv-overview' : 'overview'}>
       <section className={v3 ? 'summary wv-summary' : 'summary'}>
         {v3 ? (
-          <Vault state={state} overview={{ amount: t, comparison }} />
+          <GameShelf state={state} amount={t} comparison={comparison} />
         ) : (
           <div className="wealth">
             <div className="label">
@@ -1893,6 +1893,7 @@ function Fire({
   );
 }
 function DataSettings({
+  v3,
   state,
   action,
   busy,
@@ -1902,6 +1903,7 @@ function DataSettings({
   action: Action;
   busy: boolean;
   notify: (s: string) => void;
+  v3: boolean;
 }) {
   const hosted = React.useContext(Environment);
   const [date, setDate] = useState(today()),
@@ -1974,6 +1976,7 @@ function DataSettings({
           备份下载后建议另存一份到其他磁盘。同一磁盘上的备份不能防止设备损坏导致的数据丢失。
         </div>
       </section>
+      {v3 && <ShelfSettings notify={notify} />}
       <section className="panel">
         <Section
           title="配置目标版本"

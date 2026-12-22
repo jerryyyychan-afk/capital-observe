@@ -1,9 +1,9 @@
 // Generated from actual frontend source; run scripts/generate-product-presentation.mjs.
 export const presentation = {
   "sourceHashes": {
-    "src/App.tsx": "c44e46ee26e3a9a1c0d69008da55a4b93c51eea96082190722579673ced8fdde",
+    "src/App.tsx": "c4b036017fc01f5b191ef0c598172e87c159eb93220d49dbfbea47694d8e0df1",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
-    "src/Vault.tsx": "2c6e2df0f4cc0141c6b19158c447ce95fc1402788932af9e17809c2b710438a0",
+    "src/Vault.tsx": "340dc06472880b3fe51b526b2ad7f452484715104ae87863600e8a57ded0eca8",
     "src/Blueprint.tsx": "2e14c9ff96bf3ee2d4a0f2ce3c5c59dc864852b1a027bc6a2be28d792eb8215c"
   },
   "components": {
@@ -901,7 +901,6 @@ export const presentation = {
         "×",
         "cm 桌面折算，纸叠占地",
         "%（不计间隙）",
-        "总资产",
         "约",
         "叠 ·",
         "kg ·",
@@ -932,16 +931,6 @@ export const presentation = {
         {
           "name": "aria-label",
           "source": "\"私人金库\"",
-          "dynamic": false
-        },
-        {
-          "name": "title",
-          "source": "\"打开私人金库\"",
-          "dynamic": false
-        },
-        {
-          "name": "aria-label",
-          "source": "\"打开私人金库\"",
           "dynamic": false
         },
         {
