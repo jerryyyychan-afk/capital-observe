@@ -7,13 +7,20 @@ import {
   Layers3,
   Maximize2,
   Minimize2,
-  X,
+  ArrowUpRight,
   Library,
 } from 'lucide-react';
 import type { State } from './domain';
 import { RollingTotal, Vault, cash } from './Vault';
-import { averageFen, defaultAverage, purchasingPower, type Price } from './shelfModel';
-import type { mountShelf, Slide } from './shelfCanvas';
+import {
+  averageFen,
+  defaultAverage,
+  purchasingPower,
+  storeUrl,
+  type Game,
+  type Price,
+} from './shelfModel';
+import type { mountShelf } from './shelfCanvas';
 
 const key = 'capital.shelf.cny.v1';
 function readAverage() {
@@ -60,81 +67,46 @@ export function ShelfSettings({ notify }: { notify: (message: string) => void })
     </section>
   );
 }
-function Details({ slide, close }: { slide: Slide; close: () => void }) {
+function Quote({ appId }: { appId: number }) {
   const [price, setPrice] = useState<Price | null>();
-  const { game, src } = slide;
-  const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    // Skip transient covers during a swipe or a fast pass with the mouse.
     const controller = new AbortController();
-    panel.current?.querySelector('button')?.focus({ preventScroll: true });
-    const hide = (e: Event) => {
-      if (!panel.current?.contains(e.target as Node)) close();
-    };
-    document.addEventListener('pointerdown', hide, { signal: controller.signal });
-    fetch('/api/steam?appId=' + game.appId, {
-      signal: controller.signal,
-      referrerPolicy: 'no-referrer',
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((p) => {
-        if (!controller.signal.aborted) setPrice(p);
-      })
-      .catch(() => {
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch('/api/steam?appId=' + appId, {
+          signal: controller.signal,
+          referrerPolicy: 'no-referrer',
+        });
+        const value = response.ok ? await response.json() : null;
+        if (!controller.signal.aborted) setPrice(value);
+      } catch {
         if (!controller.signal.aborted) setPrice(null);
-      });
-    return () => controller.abort();
-  }, [game.appId]);
+      }
+    }, 240);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [appId]);
   return (
-    <div
-      className="gs-scrim"
-      onClick={(e) => {
-        if (e.currentTarget === e.target) close();
-      }}
-    >
-      <div className="gs-info" ref={panel} role="dialog" aria-modal="true" aria-label={game.name}>
-        <img
-          src={src}
-          crossOrigin="anonymous"
-          referrerPolicy="no-referrer"
-          alt=""
-          onError={(e) => {
-            e.currentTarget.hidden = true;
-          }}
-        />
-        <div>
-          <button className="gs-circle" aria-label="关闭游戏详情" onClick={close}>
-            <X size={17} />
-          </button>
-          <small>Steam · 中国区</small>
-          <h3>{game.name}</h3>
-          <div className="gs-quote" aria-live="polite">
-            {price === undefined ? (
-              '查询售价…'
-            ) : !price ? (
-              '售价以商店为准'
-            ) : (
-              <>
-                <strong>{cash(price.final)}</strong>
-                {price.discount > 0 && (
-                  <>
-                    <del>{cash(price.initial)}</del>
-                    <b>−{price.discount}%</b>
-                  </>
-                )}
-              </>
-            )}
-          </div>
-          <a
-            href={'https://store.steampowered.com/app/' + game.appId + '/'}
-            target="_blank"
-            rel="noopener noreferrer"
-            referrerPolicy="no-referrer"
-          >
-            前往 Steam 商店
-          </a>
-        </div>
-      </div>
-    </div>
+    <span className="gs-quote">
+      {price ? (
+        <>
+          <strong>{cash(price.final)}</strong>
+          {price.discount > 0 && (
+            <>
+              <del>{cash(price.initial)}</del>
+              <b>−{price.discount}%</b>
+            </>
+          )}
+        </>
+      ) : price === null ? (
+        '售价以商店为准'
+      ) : (
+        '查看商店'
+      )}
+    </span>
   );
 }
 export function GameShelf({
@@ -151,8 +123,8 @@ export function GameShelf({
   const engine = useRef<ReturnType<typeof mountShelf> | null>(null);
   const [full, expand] = useState(false),
     [analysis, openAnalysis] = useState(false),
-    [detail, show] = useState<Slide | null>(null);
-  const [current, focus] = useState<Slide | null>(null),
+    [inside, setInside] = useState(false);
+  const [current, focus] = useState<Game | null>(null),
     [paused, pause] = useState(false),
     [offline, fail] = useState(false);
   const [average] = useState(readAverage);
@@ -164,7 +136,7 @@ export function GameShelf({
         if (!cancelled)
           engine.current = mountShelf(canvas.current!, {
             focus,
-            detail: show,
+            open: (game) => window.open(storeUrl(game.appId), '_blank', 'noopener,noreferrer'),
             pause,
             offline: fail,
           });
@@ -182,6 +154,7 @@ export function GameShelf({
     engine.current?.suspend(analysis);
   }, [analysis]);
   useEffect(() => {
+    engine.current?.hold(false);
     if (!full) return;
     const el = host.current!,
       y = scrollY,
@@ -196,11 +169,26 @@ export function GameShelf({
       window.scrollTo(0, y);
     };
   }, [full]);
-  function close() {
-    show(null);
-    engine.current?.close();
-    canvas.current?.focus({ preventScroll: true });
-  }
+  const info = current && (inside || full) && (
+    <a
+      className="gs-info"
+      aria-label={current.name + '，在新标签页打开 Steam 商店'}
+      href={storeUrl(current.appId)}
+      target="_blank"
+      rel="noopener noreferrer"
+      referrerPolicy="no-referrer"
+      onPointerEnter={() => engine.current?.hold(true)}
+      onPointerLeave={() => engine.current?.hold(false)}
+      onFocus={() => engine.current?.hold(true)}
+      onBlur={() => engine.current?.hold(false)}
+    >
+      <span className="gs-store">
+        Steam · 国区 <ArrowUpRight size={15} />
+      </span>
+      <span className="gs-name">{current.name}</span>
+      {inside && <Quote key={current.appId} appId={current.appId} />}
+    </a>
+  );
   const value = purchasingPower(amount, average).toLocaleString('zh-CN');
   return (
     <>
@@ -209,23 +197,23 @@ export function GameShelf({
         ref={host}
         aria-label="数字收藏库"
         className={'wv-vault gs-host ' + (full ? 'wv-full' : 'wv-cover')}
+        onPointerEnter={(e) => {
+          if (e.pointerType !== 'touch') setInside(true);
+        }}
+        onPointerLeave={() => {
+          setInside(false);
+          engine.current?.hold(false);
+        }}
         onCancel={(e) => {
           e.preventDefault();
-          if (detail) close();
-          else expand(false);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && detail) {
-            e.preventDefault();
-            close();
-          }
+          expand(false);
         }}
       >
-        <div className="gs-stage" inert={!!detail}>
+        <div className="gs-stage">
           <canvas
             ref={canvas}
             tabIndex={0}
-            aria-label="Steam 游戏封面，左右键浏览，空格暂停或继续，回车查看详情"
+            aria-label={`Steam 游戏封面，${current?.name ?? ''}，左右键浏览，空格暂停或继续，回车在新标签页打开商店`}
           />
           {!current &&
             (offline ? (
@@ -242,7 +230,7 @@ export function GameShelf({
               <span className="gs-loading">正在加载游戏封面…</span>
             ))}
         </div>
-        <div inert={!!detail} className={full ? 'wv-cover gs-header' : 'gs-header'}>
+        <div className={full ? 'wv-cover gs-header' : 'gs-header'}>
           <div className="wv-caption">
             {full && (
               <div className="gs-title">
@@ -285,13 +273,7 @@ export function GameShelf({
                 <button aria-label="下一款" onClick={() => engine.current?.step(1)}>
                   <ChevronRight size={19} />
                 </button>
-                <button
-                  className="gs-name"
-                  disabled={!current}
-                  onClick={() => engine.current?.select()}
-                >
-                  {current?.game.name ?? '数字收藏库'}
-                </button>
+                {info}
               </div>
             </>
           ) : (
@@ -305,7 +287,7 @@ export function GameShelf({
             </button>
           )}
         </div>
-        {detail && <Details slide={detail} close={close} />}
+        {!full && info}
       </dialog>
       {analysis && <Vault state={state} onExit={() => openAnalysis(false)} />}
     </>

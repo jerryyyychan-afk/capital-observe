@@ -1,5 +1,6 @@
 export type Game = { appId: number; name: string; coverUrl: string; backupUrl?: string };
 export type Price = { final: number; initial: number; discount: number };
+export const storeUrl = (appId: number) => 'https://store.steampowered.com/app/' + appId + '/';
 export const defaultAverage = 15000; // All monetary inputs and outputs use fen.
 export function averageFen(s: string) {
   if (!/^\d{1,7}(\.\d{1,2})?$/.test(s.trim())) return null;

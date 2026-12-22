@@ -12,11 +12,10 @@ import {
 } from './shelfModel';
 import { catalog } from './steamCatalog';
 
-export type Slide = { game: Game; src: string };
-type Texture = Slide & { image: HTMLImageElement; sprite?: HTMLCanvasElement; color: string };
+type Texture = { game: Game; image: HTMLImageElement; sprite?: HTMLCanvasElement; color: string };
 type Events = {
-  focus: (slide: Slide | null) => void;
-  detail: (slide: Slide) => void;
+  focus: (game: Game | null) => void;
+  open: (game: Game) => void;
   pause: (v: boolean) => void;
   offline: (v: boolean) => void;
 };
@@ -98,15 +97,14 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
     visible = false,
     suspended = false;
   let hover: number | null = null,
-    pin: number | null = null,
-    shown = -1,
-    resting = 0;
+    holding = false,
+    releaseTimer = 0,
+    focused: Game | null = null;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let paused = motion.matches;
   const abort = new AbortController(),
     signal = abort.signal;
   let drag: { x: number; y: number; phase: number; moved: boolean; id: number } | null = null;
-  let pointer: { x: number; y: number; anchor: number } | null = null;
   const items: Position[] = [],
     slots = new Map<number, Position>();
   const gameAt = (i: number) => games[wrap(i, games.length)];
@@ -145,7 +143,7 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
             )
               continue;
             const color = tone(img);
-            pool.set(id, { game, src: url, image: img, color });
+            pool.set(id, { game, image: img, color });
             return;
           } catch {
             /* Try the alternate public CDN. */
@@ -155,8 +153,8 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
         }
         if (destroyed) return;
         missing.add(id);
-        const locked = gameAt(pin ?? Math.round(phase));
-        const anchor = pin ?? Math.round(phase);
+        const locked = gameAt(Math.round(phase));
+        const anchor = Math.round(phase);
         games = deck.filter((t) => !missing.has(t.appId));
         if (games.length) {
           const index = games.indexOf(locked);
@@ -206,15 +204,16 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
     if (!active() || !games.length) return;
     const dt = last ? Math.min(0.08, (t - last) / 1000) : 1 / 60;
     last = t;
-    const running = !paused && pin === null && !drag && pool.size >= Math.min(5, games.length);
-    if (pin === null && !drag) {
+    const running =
+      !paused && hover === null && !holding && !drag && pool.size >= Math.min(5, games.length);
+    if (!holding && !drag) {
       const state = advance(phase, velocity, dt, running);
       phase = state.phase;
       velocity = Math.abs(state.velocity) < 0.035 ? 0 : state.velocity;
     }
     const center = Math.round(phase);
     request(center);
-    const focus = pin ?? hover ?? center;
+    const focus = hover ?? center;
     // Keep an available neighbour raised during cold loads and rapid wheel browsing.
     let ready = focus;
     if (!texAt(ready))
@@ -229,9 +228,10 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
         }
       }
     const current = texAt(ready);
-    if (current && shown !== current.game.appId) {
-      shown = current.game.appId;
-      events.focus({ game: current.game, src: current.src });
+    if (current && focused !== current.game) {
+      focused = current.game;
+      events.focus(current.game);
+      canvas.toggleAttribute('data-near-caption', ready < center - 1);
       canvas.parentElement?.style.setProperty('--shelf-light', current.color);
     }
     ctx.clearRect(0, 0, g.w, g.h);
@@ -278,23 +278,6 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
       items.push(slot);
     }
     for (const i of slots.keys()) if (Math.abs(i - center) > g.half) slots.delete(i);
-    // Ignore vertical movement caused by lift itself. Re-evaluate the visible
-    // top surface once the queue has actually travelled under a resting cursor.
-    if (
-      pointer &&
-      !drag &&
-      pin === null &&
-      !velocity &&
-      t > resting &&
-      Math.abs(phase - pointer.anchor) > 0.55
-    ) {
-      const next = hit(g, items, pointer.x, pointer.y);
-      if (next !== hover) {
-        hover = next;
-        moving = true;
-      }
-      pointer.anchor = phase;
-    }
     if (running || velocity || moving) invalidate();
   }
   function resize() {
@@ -312,22 +295,19 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
   }
   function clearHover() {
     hover = null;
-    pointer = null;
+    clearTimeout(releaseTimer);
+    releaseTimer = 0;
     canvas.style.cursor = 'grab';
     invalidate();
   }
   function local(e: MouseEvent) {
     const r = canvas.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top, anchor: phase };
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
-  function pick(i: number | null) {
-    if (i === null) return;
-    const slide = texAt(i);
-    if (!slide) return;
-    pin = i;
-    velocity = 0;
-    clearHover();
-    events.detail({ game: slide.game, src: slide.src });
+  // Bridge the gap between a raised cover and its link without selecting another game.
+  function leaveCover() {
+    if (!holding && hover !== null && !releaseTimer)
+      releaseTimer = window.setTimeout(clearHover, 420);
   }
   function step(dir: number) {
     clearHover();
@@ -348,13 +328,12 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
     canvas.addEventListener(name, fn, { signal, passive: false });
   }
   on('pointerdown', (e) => {
-    if (e.button !== 0 || pin !== null || drag) return;
+    if (e.button !== 0 || drag) return;
     canvas.setPointerCapture(e.pointerId);
     drag = { x: e.clientX, y: e.clientY, phase, moved: false, id: e.pointerId };
     velocity = 0;
   });
   on('pointermove', (e) => {
-    if (pin !== null) return;
     if (drag) {
       if (drag.id !== e.pointerId) return;
       const dx = e.clientX - drag.x,
@@ -369,17 +348,27 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
     if (e.pointerType === 'touch' || Math.abs(velocity) > 1) return;
     const q = local(e),
       next = hit(g, items, q.x, q.y);
-    if (pointer && Math.hypot(q.x - pointer.x, q.y - pointer.y) < 2) return;
-    pointer = q;
-    hover = next;
     canvas.style.cursor = next === null ? 'grab' : 'pointer';
-    resting = performance.now() + 220;
+    if (next === null) return leaveCover();
+    clearTimeout(releaseTimer);
+    releaseTimer = 0;
+    hover = next;
+    velocity = 0;
     invalidate();
   });
   on('pointerup', (e) => {
     if (!drag || drag.id !== e.pointerId) return;
     const q = local(e);
-    if (!drag.moved) pick(hit(g, items, q.x, q.y));
+    const index = hit(g, items, q.x, q.y);
+    // The lifted card can expose the one behind it under a stationary pointer.
+    const target = e.pointerType === 'touch' ? index : (hover ?? index);
+    if (
+      !drag.moved &&
+      target !== null &&
+      index !== null &&
+      Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= 5
+    )
+      events.open(gameAt(target));
     drag = null;
     invalidate();
   });
@@ -387,7 +376,7 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
     drag = null;
     clearHover();
   });
-  on('pointerleave', clearHover);
+  on('pointerleave', leaveCover);
   let entered = 0,
     wheelEnd = 0,
     startWheel = 0;
@@ -395,7 +384,7 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
     entered = performance.now();
   });
   on('wheel', (e) => {
-    if (pin !== null || drag || e.ctrlKey || e.metaKey) return;
+    if (drag || e.ctrlKey || e.metaKey) return;
     const q = local(e),
       t = performance.now();
     const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY);
@@ -417,11 +406,12 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
     else velocity = Math.max(-38, Math.min(38, velocity + delta));
   });
   on('keydown', (e) => {
-    if (pin !== null || ![' ', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.key)) return;
+    if (![' ', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.key)) return;
     e.preventDefault();
     if (e.key === ' ') toggle();
-    else if (e.key === 'Enter') pick(hover ?? Math.round(phase));
-    else step(e.key === 'ArrowLeft' ? -1 : 1);
+    else if (e.key === 'Enter') {
+      if (focused && !e.repeat) events.open(focused);
+    } else step(e.key === 'ArrowLeft' ? -1 : 1);
   });
   function resume() {
     last = 0;
@@ -456,10 +446,13 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
   return {
     toggle,
     step,
-    select: () => pick(hover ?? Math.round(phase)),
-    close() {
-      pin = null;
-      clearHover();
+    hold(value: boolean) {
+      holding = value;
+      if (holding) {
+        clearTimeout(releaseTimer);
+        releaseTimer = 0;
+        velocity = 0;
+      } else clearHover();
       last = 0;
     },
     suspend(v: boolean) {
@@ -468,6 +461,7 @@ export function mountShelf(canvas: HTMLCanvasElement, events: Events) {
     },
     destroy() {
       destroyed = true;
+      clearTimeout(releaseTimer);
       resume();
       abort.abort();
       resizeObserver.disconnect();
