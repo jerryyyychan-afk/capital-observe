@@ -11,7 +11,7 @@ import {
   Library,
 } from 'lucide-react';
 import type { State } from './domain';
-import { RollingTotal, Vault, cash } from './Vault';
+import { RollingTotal, Vault, cash, signed } from './Vault';
 import {
   averageFen,
   defaultAverage,
@@ -19,6 +19,8 @@ import {
   storeUrl,
   type Game,
   type Price,
+  periodGames,
+  type ShelfMode,
 } from './shelfModel';
 import type { mountShelf } from './shelfCanvas';
 
@@ -112,34 +114,44 @@ function Quote({ appId }: { appId: number }) {
 export function GameShelf({
   state,
   amount,
-  comparison,
+  delta,
 }: {
   state: State;
   amount: number;
-  comparison: React.ReactNode;
+  delta: number | null;
 }) {
   const host = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof mountShelf> | null>(null);
   const [full, expand] = useState(false),
     [analysis, openAnalysis] = useState(false),
-    [inside, setInside] = useState(false);
+    [view, setView] = useState<ShelfMode>('idle'),
+    [pinned, pin] = useState(false);
   const [current, focus] = useState<Game | null>(null),
     [paused, pause] = useState(false),
     [offline, fail] = useState(false);
   const [average] = useState(readAverage);
+  const period = React.useMemo(() => periodGames(delta, average), [delta, average]);
   const [attempt, retry] = useState(0);
   useEffect(() => {
     let cancelled = false;
     import('./shelfCanvas')
       .then(({ mountShelf }) => {
         if (!cancelled)
-          engine.current = mountShelf(canvas.current!, {
-            focus,
-            open: (game) => window.open(storeUrl(game.appId), '_blank', 'noopener,noreferrer'),
-            pause,
-            offline: fail,
-          });
+          engine.current = mountShelf(
+            canvas.current!,
+            {
+              focus,
+              open: (game) => window.open(storeUrl(game.appId), '_blank', 'noopener,noreferrer'),
+              pause,
+              offline: fail,
+              mode: (mode, locked) => {
+                setView(mode);
+                pin(locked);
+              },
+            },
+            period,
+          );
       })
       .catch(() => {
         if (!cancelled) fail(true);
@@ -149,12 +161,12 @@ export function GameShelf({
       engine.current?.destroy();
       engine.current = null;
     };
-  }, [attempt]);
+  }, [attempt, period]);
   useEffect(() => {
     engine.current?.suspend(analysis);
   }, [analysis]);
   useEffect(() => {
-    engine.current?.hold(false);
+    engine.current?.reset();
     if (!full) return;
     const el = host.current!,
       y = scrollY,
@@ -172,7 +184,7 @@ export function GameShelf({
   const attachLabel = React.useCallback((el: HTMLAnchorElement | null) => {
     engine.current?.attachLabel(el);
   }, []);
-  const info = current && (inside || full) && (
+  const info = current && (view === 'game' || full) && (
     <a
       className="gs-info"
       ref={full ? undefined : attachLabel}
@@ -191,7 +203,7 @@ export function GameShelf({
           Steam · 国区 <ArrowUpRight size={15} />
         </span>
         <span className="gs-name">{current.name}</span>
-        {inside && <Quote appId={current.appId} />}
+        <Quote appId={current.appId} />
       </span>
     </a>
   );
@@ -203,13 +215,9 @@ export function GameShelf({
         ref={host}
         aria-label="数字收藏库"
         className={'wv-vault gs-host ' + (full ? 'wv-full' : 'wv-cover')}
-        onPointerEnter={(e) => {
-          if (e.pointerType !== 'touch') setInside(true);
-        }}
-        onPointerLeave={() => {
-          setInside(false);
-          engine.current?.hold(false);
-        }}
+        data-view={view}
+        data-pinned={pinned}
+        onPointerLeave={() => engine.current?.leave()}
         onCancel={(e) => {
           e.preventDefault();
           expand(false);
@@ -219,7 +227,7 @@ export function GameShelf({
           <canvas
             ref={canvas}
             tabIndex={0}
-            aria-label={`Steam 游戏封面，${current?.name ?? ''}，左右键浏览，空格暂停或继续，回车在新标签页打开商店`}
+            aria-label={`Steam 游戏封面，${current?.name ?? ''}，左右键浏览，空格暂停或继续，${full ? '回车打开商店' : '回车固定，Tab 前往商店链接，Esc 退出'}`}
           />
           {!current &&
             (offline ? (
@@ -244,13 +252,64 @@ export function GameShelf({
                 数字收藏库
               </div>
             )}
-            <div className="label">总资产</div>
-            <RollingTotal amount={amount} />
-            {comparison}
-            <div className="gs-power" title={'按每款游戏 ' + average / 100 + ' 元的假设均价换算。'}>
-              相当于 <b>{value}</b> 款 Steam 游戏
-            </div>
+            {full ? (
+              <>
+                <RollingTotal amount={amount} />
+                <div
+                  className="gs-power"
+                  title={'按每款游戏 ' + average / 100 + ' 元的假设均价换算。'}
+                >
+                  相当于 <b>{value}</b> 款 Steam 游戏
+                </div>
+              </>
+            ) : (
+              <div
+                className="gs-summary"
+                data-negative={period.negative}
+                style={
+                  {
+                    '--power-length': Math.max(value.length, 6),
+                    '--count-length': Math.max(period.label.length, 3),
+                  } as React.CSSProperties
+                }
+              >
+                <div className="gs-default" aria-hidden={view === 'delta'}>
+                  <div className="label">总资产</div>
+                  <div className="gs-balance">
+                    <RollingTotal amount={amount} />
+                    <span className="gs-equivalent">
+                      ≈ {value}
+                      <small>款游戏</small>
+                    </span>
+                  </div>
+                  <button
+                    className="gs-change"
+                    disabled={!delta}
+                    tabIndex={view === 'idle' ? 0 : -1}
+                    onPointerEnter={(e) => {
+                      if (delta && e.pointerType !== 'touch') engine.current?.period();
+                    }}
+                    onClick={() => engine.current?.period(true)}
+                  >
+                    {delta === null ? '首期记录' : '本期 ' + signed(delta)}
+                  </button>
+                </div>
+                {!!delta && (
+                  <div className="gs-explain" aria-live="polite" aria-hidden={view !== 'delta'}>
+                    <span className="gs-delta-title">本期 {signed(delta)}</span>
+                    <div className="gs-count">
+                      {period.label}
+                      <small>款游戏</small>
+                    </div>
+                    <div className="gs-desc">
+                      按 ¥{average / 100} / 款换算{period.units > 20 && ' · 仅展示 20 款'}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
+          {!full && info}
           {full ? (
             <>
               <div className="gs-tools">
@@ -293,7 +352,6 @@ export function GameShelf({
             </button>
           )}
         </div>
-        {!full && info}
       </dialog>
       {analysis && <Vault state={state} onExit={() => openAnalysis(false)} />}
     </>

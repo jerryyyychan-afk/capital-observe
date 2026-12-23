@@ -10,6 +10,10 @@ import {
   weights,
   project,
   labelPose,
+  periodGames,
+  heroGeometry,
+  heroPosition,
+  tagY,
   hit,
 } from '../src/shelfModel.ts';
 import { catalog } from '../src/steamCatalog.ts';
@@ -74,47 +78,79 @@ test('prices only accept valid CNY responses and catalogue IDs', async () => {
   assert.equal(await quote('0'), null);
 });
 
-test('projected link follows the upper left corner and clears the total throughout a handoff', () => {
-  for (const w of [682, 880, 1168, 1443, 1720]) {
-    const g = geometry(0.638 * w, Math.max(300, w / 3.16));
-    for (const width of [0.16 * w, 0.21 * w]) {
-      const bounds = {
-        left: 0.362 * w,
-        top: 0,
-        captionRight: w * 0.39,
-        amountTop: g.h * 0.34,
-        captionBottom: g.h * 0.71,
-        width,
-        height: w * 0.05 + 45,
-      };
-      for (let i = 0; i <= 100; i++) {
-        const card = {
-          x: g.w * (0.03 + i * 0.009),
-          y: g.h * (0.05 + 0.58 * Math.sin((i * Math.PI) / 100)),
-        };
-        const { x, y, scale } = labelPose(g, card, bounds);
-        const right = x + ((width * g.X) / g.Z) * scale;
-        const bottom = y + (bounds.height + (width * g.Y) / g.Z) * scale;
-        assert.ok(x >= 0 && y >= 0 && scale > 0 && scale <= 1);
-        assert.ok(right < bounds.left + card.x);
-        assert.ok(x >= bounds.captionRight || bottom <= bounds.amountTop);
+test('period is floored independently in fen and caps only the demonstration', () => {
+  const period = (delta: number | null) => periodGames(delta, 15000);
+  assert.equal(period(null).tag, '');
+  assert.equal(period(0).tag, '');
+  assert.equal(period(-14999).count, 0);
+  assert.equal(period(-14999).label, '不足 1');
+  assert.equal(period(15000).tag, '+1');
+  assert.equal(period(-180001).tag, '−12');
+  assert.equal(period(215000).count, 14);
+  assert.deepEqual(period(7500000), {
+    label: '+500',
+    tag: '+500',
+    negative: false,
+    count: 20,
+    units: 500,
+  });
+  assert.equal(periodGames(7500000, 20000).units, 375);
+});
+test('group is continuous and staggered, respects the viewport and returns to the exact phase', () => {
+  for (const [width, height] of [
+    [1700, 536],
+    [710, 300],
+    [366, 385],
+  ]) {
+    const g = heroGeometry(width, height);
+    const position = (i: number, units: number, progress: number, solo = 0) => {
+      const slot = { i, x: 0, y: 0, lift: 0 };
+      const selected = heroPosition(
+        g,
+        slot,
+        0.31,
+        solo,
+        0,
+        periodGames(units * 15000, 15000),
+        progress,
+      );
+      return { ...slot, selected };
+    };
+    const head = position(0, 14, 0);
+    assert.ok(tagY(g, 0) > tagY(g, 1));
+    assert.equal(head.x, position(0, 14, 0, 1).x);
+    // The group slides into alignment along the diagonal before the last cover lifts.
+    const last = position(0, 14, 0.18);
+    const slope = ((g.small ? 0.383 : 0.64) * height) / width;
+    assert.ok(Math.abs(head.y - last.y + (head.x - last.x) * slope) < 0.0001);
+    assert.ok(position(-13, 14, 0.18).y < position(-13, 14, 0).y);
+    assert.deepEqual(position(0, 0.5, 1), position(0, 0.5, 0));
+    for (const units of [14, -12, 500]) {
+      const active = Array.from({ length: 40 }, (_, i) => position(i - 30, units, 1)).filter(
+        (p) => p.selected,
+      );
+      assert.equal(active.length, Math.min(20, Math.abs(units)));
+      assert.ok(active[0].x > 0 && Math.abs(active.at(-1)!.x - g.focus) < 0.001);
+      for (const [j, p] of active.entries()) {
+        if (j) assert.ok(p.x > active[j - 1].x && p.y < active[j - 1].y);
+        assert.equal(p.y > position(p.i, units, 0).y, units < 0);
       }
     }
   }
 });
-test('stacked shelf keeps the label below the caption', () => {
-  const g = geometry(366, 253);
-  const bounds = {
-    left: 0,
-    top: 132,
-    captionRight: 240,
-    captionBottom: 143,
-    amountTop: 50,
-    width: 122,
-    height: 85,
-  };
-  const a = labelPose(g, { x: 130, y: 15 }, bounds);
-  const b = labelPose(g, { x: 250, y: 18 }, bounds);
-  assert.ok(a.y > bounds.captionBottom && b.y > bounds.captionBottom);
-  assert.ok(Math.abs(b.x - a.x - 120) < 1e-8);
+test('projected links clear the balance and divider across the queue', () => {
+  for (const w of [366, 406, 683, 880, 1168, 1443, 1720]) {
+    const g = heroGeometry(w, w < 650 ? 385 : Math.max(300, w / 3.16));
+    const width = w * (g.small ? 0.37 : 0.18),
+      height = w * 0.05 + 45;
+    for (let i = -10; i < 100; i++) {
+      const card = { x: (w * i) / 100, y: 0.45 * g.h };
+      const { x, y, scale } = labelPose(g, card, width, height, g.h * 0.5, g.h * 0.37);
+      const right = x + width * g.X * scale;
+      assert.ok(x > 0 && right < w && scale > 0 && scale <= 1);
+      assert.ok(y >= g.h * 0.37);
+      assert.ok(right < g.tagX || x > g.tagX + g.tagWidth);
+      if (x < 0.23 * w) assert.ok(y >= g.h * 0.5);
+    }
+  }
 });

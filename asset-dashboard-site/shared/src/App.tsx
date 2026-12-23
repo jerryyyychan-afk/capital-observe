@@ -564,7 +564,7 @@ function Overview({
     <div className={v3 ? 'overview wv-overview' : 'overview'}>
       <section className={v3 ? 'summary wv-summary' : 'summary'}>
         {v3 ? (
-          <GameShelf state={state} amount={t} comparison={comparison} />
+          <GameShelf state={state} amount={t} delta={delta} />
         ) : (
           <div className="wealth">
             <div className="label">
