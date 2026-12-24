@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Plus, ChevronRight, X, Search } from 'lucide-react';
+import { Plus, ChevronRight, X, Search, Pencil, Pause, Play } from 'lucide-react';
 import { PLAN_FREQUENCIES, planFrequencyHint, CHINA_CALENDAR_THROUGH } from './china-calendar.ts';
 import {
   ASSET_NAMES,
@@ -63,10 +63,12 @@ const blankPlan = (): PlanForm => ({
 });
 function Window({
   title,
+  action,
   close,
   children,
 }: {
   title: string;
+  action?: React.ReactNode;
   close: () => void;
   children: React.ReactNode;
 }) {
@@ -93,6 +95,7 @@ function Window({
     >
       <div className="modal-heading">
         <h2>{title}</h2>
+        {action}
         <button aria-label="关闭窗口" onClick={close}>
           <X size={20} />
         </button>
@@ -219,6 +222,116 @@ export function ExecutionPanel({ hosted }: { hosted: boolean }) {
     setView('entry');
   }
   const summary = data ? journalSummary(data) : null;
+  const plans =
+    view === 'manage' && data && summary
+      ? summary.plans.map((p) => ({
+          p,
+          v: p.version!,
+          account: data.products.find((a) => a.id === p.productId)!,
+        }))
+      : [];
+  const currentPlans = [
+    ...plans.filter(({ v }) => v.status === 'active'),
+    ...plans.filter(({ v }) => v.status === 'paused'),
+  ];
+  const pastPlans = plans.filter(({ v }) => v.status === 'stopped');
+  const schedules = new Set(plans.map(({ v }) => v.frequency));
+  function renderPlan({ p, v, account }: (typeof plans)[number]) {
+    const status = { active: '进行中', paused: '已暂停', stopped: '已结束' }[v.status];
+    const schedule =
+      v.frequency === 'weekly'
+        ? '每周' + '日一二三四五六'[new Date(v.startDate + 'T12:00:00Z').getUTCDay()]
+        : v.frequency === 'monthly'
+          ? `每月 ${Number(v.startDate.slice(8))} 日`
+          : frequencies[v.frequency];
+    const amount =
+      (account.currency === 'CNY' ? '¥' : account.currency + ' ') + money(v.amountMinor);
+    return (
+      <section
+        className="journal-plan"
+        data-status={v.status}
+        key={p.id}
+        aria-label={`${names[account.asset]}，${amount}，${status}，${v.startDate} 起`}
+      >
+        <div className="plan-heading">
+          <h3>{names[account.asset]}</h3>
+          <span className="plan-state">{status}</span>
+          <span className="plan-amount">
+            <small>每次</small>
+            {amount}
+          </span>
+        </div>
+        <div className="plan-schedule">
+          <span>{schedule}</span>
+          <span>
+            {v.startDate}
+            {v.endDate ? ` 至 ${v.endDate}` : ' 起'}
+          </span>
+          {account.currency === 'CNY' && p.autoRecordFrom && p.autoRecordFrom !== v.startDate && (
+            <span>自动记账自 {p.autoRecordFrom}</span>
+          )}
+        </div>
+        {account.currency !== 'CNY' && <p>外币旧计划不自动换算，请新建人民币计划。</p>}
+        {v.status !== 'stopped' && account.currency === 'CNY' && (
+          <div className="plan-actions">
+            <button
+              disabled={busy}
+              onClick={() => {
+                setError('');
+                setPlan({
+                  id: p.id,
+                  asset: account.asset,
+                  amount: amountText(v.amountMinor),
+                  startDate: v.startDate,
+                  endDate: v.endDate ?? '',
+                  frequency: v.frequency,
+                });
+                setView('plan');
+              }}
+            >
+              <Pencil size={15} aria-hidden />
+              编辑
+            </button>
+            <button
+              disabled={busy}
+              onClick={async () => {
+                if (
+                  await command(
+                    'simple-plan',
+                    { id: p.id, status: v.status === 'active' ? 'paused' : 'active' },
+                    v.status === 'active' ? '暂停定投' : '恢复定投',
+                  )
+                )
+                  setMessage(v.status === 'active' ? '定投已暂停' : '定投已恢复');
+              }}
+            >
+              {v.status === 'active' ? (
+                <Pause size={15} aria-hidden />
+              ) : (
+                <Play size={15} aria-hidden />
+              )}
+              {v.status === 'active' ? '暂停' : '恢复'}
+            </button>
+            <button
+              className="plan-stop"
+              disabled={busy}
+              onClick={async () => {
+                if (
+                  confirm(
+                    `结束${v.startDate} 开始的${names[account.asset]}定投（每次 ${amount}）？已有买卖记录会保留。`,
+                  ) &&
+                  (await command('simple-plan', { id: p.id, status: 'stopped' }, '结束定投'))
+                )
+                  setMessage('定投已结束');
+              }}
+            >
+              结束
+            </button>
+          </div>
+        )}
+      </section>
+    );
+  }
   const days = summary?.days.filter((d) => d.date.includes(query)) ?? [];
   const feedback = error ? (
     <p role="alert" className="execution-feedback">
@@ -547,107 +660,44 @@ export function ExecutionPanel({ hosted }: { hosted: boolean }) {
         </Window>
       )}
       {view === 'manage' && data && (
-        <Window title="管理定投计划" close={close}>
-          <div className="execution-toolbar">
+        <Window
+          title="管理定投计划"
+          close={close}
+          action={
             <button
+              className="plan-create"
+              disabled={busy}
               onClick={() => {
                 setError('');
                 setPlan(blankPlan());
                 setView('plan');
               }}
             >
+              <Plus size={16} aria-hidden />
               新建计划
             </button>
-          </div>
-          <p className="execution-hint">
-            按计划自动记入买入记录，无需每天确认。金额有差异时，在记录明细中修改或删除。
-          </p>
-          <p className="execution-hint">国内放假调休日历已核对至 {CHINA_CALENDAR_THROUGH}。</p>
+          }
+        >
           {feedback}
-          {!data.plans.length && <p className="empty">还没有定投计划。</p>}
-          <div className="journal-plans">
-            {data.plans.map((p) => {
-              const v = data.versions.filter((v) => v.planId === p.id).at(-1)!;
-              const account = data.products.find((a) => a.id === p.productId)!;
-              return (
-                <section className="journal-plan" key={p.id}>
-                  <div>
-                    <h3>
-                      {names[account.asset]} ·{' '}
-                      {account.currency === 'CNY' ? '¥' : account.currency + ' '}
-                      {money(v.amountMinor)}
-                    </h3>
-                    <p>
-                      {frequencies[v.frequency]} · {v.startDate} 起
-                      {v.endDate ? `，至 ${v.endDate}` : ''} ·{' '}
-                      {v.status === 'active'
-                        ? '进行中'
-                        : v.status === 'paused'
-                          ? '已暂停'
-                          : '已结束'}
-                    </p>
-                    <p className="execution-hint">{planFrequencyHint(v.frequency)}</p>
-                  </div>
-                  <div className="row-actions">
-                    {v.status !== 'stopped' && (
-                      <>
-                        <button
-                          disabled={busy || account.currency !== 'CNY'}
-                          onClick={() => {
-                            setError('');
-                            setPlan({
-                              id: p.id,
-                              asset: account.asset,
-                              amount: amountText(v.amountMinor),
-                              startDate: v.startDate,
-                              endDate: v.endDate ?? '',
-                              frequency: v.frequency,
-                            });
-                            setView('plan');
-                          }}
-                        >
-                          编辑
-                        </button>
-                        <button
-                          disabled={busy || account.currency !== 'CNY'}
-                          onClick={async () => {
-                            if (
-                              await command(
-                                'simple-plan',
-                                { id: p.id, status: v.status === 'active' ? 'paused' : 'active' },
-                                v.status === 'active' ? '暂停定投' : '恢复定投',
-                              )
-                            )
-                              setMessage(v.status === 'active' ? '定投已暂停' : '定投已恢复');
-                          }}
-                        >
-                          {v.status === 'active' ? '暂停' : '恢复'}
-                        </button>
-                        <button
-                          disabled={busy || account.currency !== 'CNY'}
-                          onClick={async () => {
-                            if (
-                              confirm('结束这项定投计划？已有买卖记录会保留。') &&
-                              (await command(
-                                'simple-plan',
-                                { id: p.id, status: 'stopped' },
-                                '结束定投',
-                              ))
-                            )
-                              setMessage('定投已结束');
-                          }}
-                        >
-                          结束
-                        </button>
-                      </>
-                    )}
-                  </div>
-                  {p.autoRecordFrom && <p>从 {p.autoRecordFrom} 起自动记账</p>}
-                  {account.currency !== 'CNY' && <p>外币旧计划不自动换算，请新建人民币计划。</p>}
-                </section>
-              );
-            })}
-          </div>
+          {!plans.length && <p className="empty">还没有定投计划</p>}
+          {currentPlans.length > 0 && (
+            <div className="journal-plans">{currentPlans.map(renderPlan)}</div>
+          )}
+          {pastPlans.length > 0 && (
+            <details className="plan-history">
+              <summary>已结束的计划（{pastPlans.length}）</summary>
+              <div className="journal-plans">{pastPlans.map(renderPlan)}</div>
+            </details>
+          )}
+          <details className="plan-rules">
+            <summary>自动记账规则</summary>
+            <p>买入记录按计划自动生成，可在记录明细中修改或删除。</p>
+            {schedules.has('trading') && <p>周一至周五跳过国内节假日，周末调休也不记账。</p>}
+            {(schedules.has('weekly') || schedules.has('monthly')) && (
+              <p>按周或按月定投，遇国内休息日或当月无对应日期时跳过，不补扣。</p>
+            )}
+            <p>国内放假调休日历截至 {CHINA_CALENDAR_THROUGH}。</p>
+          </details>
         </Window>
       )}
     </div>
