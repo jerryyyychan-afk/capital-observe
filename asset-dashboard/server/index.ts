@@ -1,4 +1,5 @@
 import { quote } from './steam.ts';
+import { revise } from '../src/capitalPlan.ts';
 import { validatePlan } from '../src/wealth.ts';
 import http from 'node:http';
 import path from 'node:path';
@@ -261,6 +262,13 @@ const server = http.createServer(async (req, res) => {
           break;
         }
         case '/api/blueprint':
+          if (b.kind) {
+            store.transaction('blueprint', () =>
+              store.record('blueprints', 'book', revise(store.state(), b)),
+            );
+            break;
+          }
+          if (state.blueprints) throw Error('请刷新后在资本蓝图编辑');
           validatePlan(b);
           store.transaction('blueprint', () => store.record('blueprint', 'plan', b));
           break;

@@ -20,6 +20,9 @@ for (const file of [
   'shelfCanvas.ts',
   'shelfModel.ts',
   'Blueprint.tsx',
+  'capitalPlan.ts',
+  'PlanLinks.tsx',
+  'blueprint.css',
   'wealth.ts',
   'vaultArt.ts',
   'vaultPaper.ts',
@@ -80,6 +83,7 @@ for (const name of [
 mkdirSync(path.join(target, 'shared/tests/helpers'), { recursive: true });
 for (const name of [
   'wealth.test.ts',
+  'capitalPlan.test.ts',
   'vault.test.ts',
   'shelf.test.ts',
   'execution.test.ts',

@@ -1,3 +1,5 @@
+import { type Version, contribution, executionConfirmed, stamp } from './capitalPlan';
+import { PlanLedger } from './PlanLinks';
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, ChevronRight, X, Search, Pencil, Pause, Play } from 'lucide-react';
 import { PLAN_FREQUENCIES, planFrequencyHint, CHINA_CALENDAR_THROUGH } from './china-calendar.ts';
@@ -129,7 +131,7 @@ function AssetPicker({
     </div>
   );
 }
-export function ExecutionPanel({ hosted }: { hosted: boolean }) {
+export function ExecutionPanel({ hosted, version }: { hosted: boolean; version?: Version }) {
   const [data, setData] = useState<Execution | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -139,6 +141,7 @@ export function ExecutionPanel({ hosted }: { hosted: boolean }) {
     [plan, setPlan] = useState<PlanForm>(blankPlan);
   const [query, setQuery] = useState(''),
     [detail, setDetail] = useState<string | null>(null);
+  const receipt = useRef('');
   const retry = useRef<{ body: string; key: string } | null>(null);
   async function read() {
     const r = await fetch('/api/config-execution/state', { cache: 'no-store' });
@@ -187,9 +190,40 @@ export function ExecutionPanel({ hosted }: { hosted: boolean }) {
         if (r.status === 409) await read();
         throw Error(result.error || '保存失败');
       }
-      const saved = await read();
-      if (saved.revision < result.revision) throw Error('保存结果尚未同步，请重试');
+      // Acknowledged writes must never be retried because a read or projection failed.
       retry.current = null;
+      receipt.current = '';
+      try {
+        const saved = await read();
+        if (saved.revision < result.revision) throw Error('保存结果尚未同步');
+        if (action === 'record') {
+          const input = value as Entry & { amountMinor: string };
+          const ids = new Set(data.trades.map((t) => t.id));
+          const t = saved.trades.find((t) =>
+            input.id
+              ? t.id === input.id
+              : !ids.has(t.id) &&
+                t.asset === input.asset &&
+                t.tradeDate === input.date &&
+                t.type === input.side &&
+                String(t.executedMinor ?? t.requestedMinor) === String(input.amountMinor) &&
+                (input.planId ? t.planId === input.planId : t.source === 'manual'),
+          );
+          if (t && executionConfirmed(t) && t.currency === 'CNY') {
+            const net =
+              BigInt(t.executedMinor ?? t.requestedMinor) * (t.type === 'sell' ? -1n : 1n);
+            const share = contribution(version, t.asset, net);
+            receipt.current =
+              ' · 净投入 ¥' +
+              money(String(net)) +
+              (share && version
+                ? ' · 本笔投入相当于远期目标的 ' + share + '（' + stamp(version) + '）'
+                : '');
+          }
+        }
+      } catch {
+        setError('已保存，详情暂未同步。请刷新查看，无需重复提交。');
+      }
       return true;
     } catch (e) {
       setError((e as Error).message);
@@ -383,6 +417,7 @@ export function ExecutionPanel({ hosted }: { hosted: boolean }) {
         </p>
       )}
       {message && <p role="status">{message}</p>}
+      {data && <PlanLedger v={version} data={data} />}
       <div className="table-scroll records-table">
         <table className="journal-table">
           <thead>
@@ -504,7 +539,7 @@ export function ExecutionPanel({ hosted }: { hosted: boolean }) {
                 ) {
                   setDetail(entry.date);
                   setView(null);
-                  setMessage('记录已保存');
+                  setMessage('记录已保存' + receipt.current);
                 }
               } catch (e) {
                 setError((e as Error).message);

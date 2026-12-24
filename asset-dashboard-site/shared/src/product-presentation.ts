@@ -1,10 +1,10 @@
 // Generated from actual frontend source; run scripts/generate-product-presentation.mjs.
 export const presentation = {
   "sourceHashes": {
-    "src/App.tsx": "a71c3f9fb91077226fb9d66f0cf10dfb90ad4ef2fc04f068c319d9e07cbec1b4",
+    "src/App.tsx": "85d840423be5c366c2e8cca2946c95a2fed4d078fcb80bb1575544b2c87293e2",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
-    "src/Vault.tsx": "340dc06472880b3fe51b526b2ad7f452484715104ae87863600e8a57ded0eca8",
-    "src/Blueprint.tsx": "2e14c9ff96bf3ee2d4a0f2ce3c5c59dc864852b1a027bc6a2be28d792eb8215c"
+    "src/Vault.tsx": "d4f36e97c8863478b2c334d6796b153d46e29c120d98a8dcd3f4478356bac439",
+    "src/Blueprint.tsx": "169fcf75e427e0e3df56572f85f96c875ad62cc625a5dd8970f0145a1aaba30e"
   },
   "components": {
     "module": {
@@ -52,12 +52,21 @@ export const presentation = {
         },
         {
           "name": "aria-label",
+          "source": "\"隐藏金额\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
           "source": "\"关闭提示\"",
           "dynamic": false
         }
       ]
     },
     "version": {
+      "text": [],
+      "attributes": []
+    },
+    "jump": {
       "text": [],
       "attributes": []
     },
@@ -191,7 +200,7 @@ export const presentation = {
         },
         {
           "name": "subtitle",
-          "source": "{\n                v3 ? undefined : `现金目标取 ${pct(policy.cash)} 与 ${wan(policy.cap)} 万元的较小值`\n              }",
+          "source": "{\n                v3 || long\n                  ? undefined\n                  : `现金目标取 ${pct(policy.cash)} 与 ${wan(policy.cap)} 万元的较小值`\n              }",
           "dynamic": true
         },
         {
@@ -272,7 +281,8 @@ export const presentation = {
     "Toggle": {
       "text": [
         "当前持有",
-        "资本预算"
+        "资本预算",
+        "资本蓝图"
       ],
       "attributes": []
     },
@@ -424,6 +434,11 @@ export const presentation = {
         "总资产占比"
       ],
       "attributes": [
+        {
+          "name": "aria-label",
+          "source": "\"目标口径\"",
+          "dynamic": false
+        },
         {
           "name": "title",
           "source": "\"当前持有配置\"",
@@ -919,7 +934,7 @@ export const presentation = {
         "×",
         "备注",
         "目标",
-        "· 目标建设",
+        "请在资本蓝图设置目标",
         "资产口径",
         "现金布局",
         "镜头模式",
@@ -1065,78 +1080,240 @@ export const presentation = {
       "text": [],
       "attributes": []
     },
-    "Editor": {
+    "description": {
+      "text": [],
+      "attributes": []
+    },
+    "diff": {
+      "text": [],
+      "attributes": []
+    },
+    "Progress": {
       "text": [
-        "独立保存远期假设，不影响当前配置目标、FIRE 参数或交易账本。海外宽基按两项权重分配。",
-        "保存远期规划",
-        "取消"
+        "目标",
+        "当前占比",
+        "· 远期占比",
+        "%",
+        "明细",
+        "完成度较上期，单位为百分点 · 两期均按 V",
+        "已明确分配",
+        "· 区间可变",
+        "· 待细分"
       ],
       "attributes": []
     },
-    "Meter": {
+    "row": {
+      "text": [],
+      "attributes": []
+    },
+    "changes": {
+      "text": [],
+      "attributes": []
+    },
+    "Comparison": {
+      "text": [
+        "仅规划变化，实际资产未变。",
+        "规划项"
+      ],
+      "attributes": []
+    },
+    "Numeric": {
+      "text": [],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "{name}",
+          "dynamic": true
+        },
+        {
+          "name": "placeholder",
+          "source": "{optional ? '估值可留空' : '必填'}",
+          "dynamic": true
+        }
+      ]
+    },
+    "Editor": {
+      "text": [
+        "取消",
+        "确认后将归档「",
+        "」，历史版本仍可查看。",
+        "返回编辑",
+        "确认生效",
+        "沿用原规划，可重新分配子项。确认生效时归档上一阶段。",
+        "清空子项目标",
+        "蓝图名称",
+        "总目标（万元）",
+        "生效日期",
+        "占比（%）",
+        "年净增量（万元）",
+        "调整原因（可选）",
+        "比例和区间均占蓝图总额。固定金额与估值单位为元。估值不产生补仓要求，区间按下限计入明确分配。",
+        "已明确",
+        "· 区间可变",
+        "· 待分配",
+        "上限合计超出预算，实际分配时需在区间内取舍。",
+        "至",
+        "版本已更新，当前输入仍在。",
+        "重新对比",
+        "保存草稿",
+        "预览并生效",
+        "仅支持今天生效，请更新日期。"
+      ],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "{i.name + '目标模式'}",
+          "dynamic": true
+        }
+      ]
+    },
+    "patch": {
+      "text": [],
+      "attributes": []
+    },
+    "update": {
+      "text": [],
+      "attributes": []
+    },
+    "write": {
+      "text": [],
+      "attributes": []
+    },
+    "Simulator": {
+      "text": [
+        "快照已更新，原模拟不再可用。",
+        "重置模拟",
+        "假设交易",
+        "重置模拟",
+        "按添加顺序计算，离开页面清空。当前现金上限",
+        "· 远期现金",
+        "，均不限制转出。",
+        "资金来源或情景",
+        "新增收入",
+        "·",
+        "市场涨跌",
+        "三大宽基分配",
+        "权重",
+        "按单点目标分配",
+        "仅模拟新增仓位",
+        "添加假设",
+        ".",
+        "→",
+        "·",
+        "删除",
+        "新增收入",
+        "内部调仓",
+        "市场变化",
+        "指标",
+        "模拟前",
+        "模拟后",
+        "占比",
+        "· 当前预算偏差",
+        "远期",
+        "·",
+        "年净增量",
+        "按每年",
+        "优先回补现金 ·",
+        "· 距目标",
+        "· 模拟年支出覆盖"
+      ],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "{market ? '涨跌幅' : '模拟金额'}",
+          "dynamic": true
+        },
+        {
+          "name": "label",
+          "source": "\"模拟年净增量\"",
+          "dynamic": false
+        }
+      ]
+    },
+    "apply": {
+      "text": [],
+      "attributes": []
+    },
+    "add": {
       "text": [],
       "attributes": []
     },
     "Blueprint": {
       "text": [
-        "资产建设计划",
-        "总金融资产 ·",
-        "年增",
+        "资本蓝图",
+        "生效",
+        "· 快照",
+        "版本历史",
+        "返回生效版",
+        "编辑规划",
+        "版本历史 · 只读",
+        "返回生效版",
+        "历史覆盖自",
+        "起。同日快照采用当天最后一版。",
         "·",
-        "按固定净增额线性估算，不单独计入投资回报。规划假设可编辑。",
-        "目标",
-        "占比",
-        "· 目标",
-        "较上期",
-        "进取资产拆解"
+        "起 ·",
+        "·",
+        "·",
+        "查看",
+        "基于此版新建",
+        "归档并开启新蓝图",
+        "版本对比",
+        "草稿 ·",
+        "继续编辑",
+        "丢弃草稿",
+        "设定下一阶段的资产目标",
+        "可从示例开始，确认前不会生效。",
+        "创建首份蓝图",
+        "总金融资产",
+        "远期目标",
+        "· 年净增",
+        "按固定年净增量估算，不另计投资收益。",
+        "暂无资产快照，保存快照后可查看完成度和模拟。"
       ],
       "attributes": [
         {
+          "name": "aria-label",
+          "source": "{j ? '对比版本' : '基准版本'}",
+          "dynamic": true
+        },
+        {
           "name": "label",
-          "source": "\"建设计划视图\"",
+          "source": "\"蓝图视图\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"资产快照\"",
           "dynamic": false
         }
       ]
     },
-    "Simulator": {
+    "reset": {
+      "text": [],
+      "attributes": []
+    },
+    "begin": {
+      "text": [],
+      "attributes": []
+    },
+    "save": {
+      "text": [],
+      "attributes": []
+    },
+    "history": {
+      "text": [],
+      "attributes": []
+    },
+    "TargetVault": {
       "text": [
-        "（%）",
-        "仅作情景试算，不会写入资产、交易或计划。存量转换保持总额不变，未来新增资金计入总额。",
-        "资金来源",
-        "模拟投入（万元）",
-        "投入目标",
-        "年新增净资产",
-        "压力测试",
-        "本次投入的同类原有仓位同步涨跌",
-        "沪深 300 未能单列，既有部分留在板块基金中，不随压力测试变动。宽基进度仅计已知金额。",
-        "资产",
-        "当前",
-        "模拟建仓后",
-        "压力后",
-        "目标",
-        "现金回补",
-        "个月",
-        "假设全部年新增资金优先回补现金。",
-        "低于备用现金参考",
-        "，仍可模拟。",
-        "新增仓位变化",
-        "整体变化",
+        "规划值 · V",
         "·",
-        "压力后总资产",
-        "FIRE 年支出覆盖",
-        "压力后建设进度",
-        "较建仓后",
-        "个月"
+        "· 没有可展示的单点金额"
       ],
       "attributes": [
         {
-          "name": "label",
-          "source": "\"快捷金额\"",
-          "dynamic": false
-        },
-        {
-          "name": "label",
-          "source": "\"回撤情景\"",
+          "name": "aria-label",
+          "source": "\"规划资产\"",
           "dynamic": false
         }
       ]

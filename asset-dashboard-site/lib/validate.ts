@@ -1,3 +1,4 @@
+import {checkBook} from '../shared/src/capitalPlan.ts';
 import { validatePlan } from '../shared/src/wealth.ts';
 import { type State, validateSnapshot, validDate, normalizeCategoryNames } from './domain.ts';
 import { validateFlow, validatePolicy, validateReservation, validateSettings } from '../shared/server/validation.ts';
@@ -7,6 +8,7 @@ export function validate(raw:unknown):State {
  if(!s.categories.length||s.categories.length>100||s.snapshots.length>10000)throw Error('数据规模无效');
  if(s.categories.some(c=>!c.id||typeof c.name!=='string'||!['STABLE','GROWTH','CASH'].includes(c.group)||typeof c.fire!=='boolean'||typeof c.enabled!=='boolean'))throw Error('分类无效');
  if(new Set(s.categories.map(c=>c.id)).size!==s.categories.length)throw Error('分类重复');
+ if(s.blueprints!==undefined)checkBook(s.blueprints);
  if(s.blueprint!==undefined)validatePlan(s.blueprint);
  for(const snap of s.snapshots)validateSnapshot(snap,s.categories);
  if(new Set(s.snapshots.map(v=>v.date)).size!==s.snapshots.length)throw Error('日期重复');

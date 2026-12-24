@@ -1,3 +1,5 @@
+import {executionConfirmed} from '../src/capitalPlan.ts';
+export {executionConfirmed};
 import { ASSETS, journalSummary, localTime, type Execution, type Trade } from '../src/execution.ts';
 import { applyExecution, reconcileRecurring, type Repository } from './execution-service.ts';
 
@@ -182,11 +184,6 @@ export function yuanToMinor(v: unknown) {
   if (value <= 0n || value > 100000000000000n)
     reject('INVALID_AMOUNT', '金额必须大于零且不超过一万亿元');
   return value.toString();
-}
-export function executionConfirmed(t: Trade) {
-  if (!['recorded', 'confirmed'].includes(t.status)) return false;
-  if (t.executionConfirmation) return t.executionConfirmation === 'confirmed';
-  return t.status === 'confirmed' || t.source !== 'plan' || t.manualOverride;
 }
 const present = (t: Trade, notes = false) => ({
   ...t,

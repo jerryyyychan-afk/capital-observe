@@ -16,7 +16,8 @@ import {
   Target,
 } from 'lucide-react';
 import type { State } from './domain';
-import { balances, defaultPlan, historyRange } from './wealth';
+import { live } from './capitalPlan';
+import { balances, historyRange } from './wealth';
 import {
   DESK,
   deskShare,
@@ -195,11 +196,15 @@ export function Vault({
   state,
   trial,
   goalOnly,
+  goalOverride,
+  planned,
   onExit,
 }: {
   state: State;
   trial?: Trial;
   goalOnly?: boolean;
+  goalOverride?: number;
+  planned?: { name: string; amount: number };
   onExit?: () => void;
 }) {
   const [mode, setMode] = useState(trial || goalOnly ? modes[3] : onExit ? modes[1] : modes[0]),
@@ -243,8 +248,14 @@ export function Vault({
   const start = balances(state, history[0], fire).all;
   const delta = idx ? b.all - balances(state, history[idx - 1], fire).all : 0;
   const simulated = trial && shown !== '实际';
-  const value = simulated ? (shown === '建仓后' ? trial.after : trial.stress) : b.all;
-  const goal = (state.blueprint ?? defaultPlan).goal;
+  const value = planned
+    ? planned.amount
+    : simulated
+      ? shown === '建仓后'
+        ? trial.after
+        : trial.stress
+      : b.all;
+  const goal = goalOverride ?? live(state)?.goal ?? 0;
 
   const ModeIcon = modeIcons[modes.indexOf(mode)];
   const frameHeight = useMemo(() => {
@@ -419,7 +430,7 @@ export function Vault({
         <div className="wv-top">
           <div className="wv-title">
             <ModeIcon strokeWidth={1.5} />
-            {mode === modes[0] ? '私人金库' : mode}
+            {planned ? '规划值 · ' + planned.name : mode === modes[0] ? '私人金库' : mode}
           </div>
           <strong
             className="wv-money"
@@ -549,7 +560,7 @@ export function Vault({
               </div>
             </div>
           )}
-          {target && (
+          {target && !planned && goal > 0 && (
             <div className="wv-extra wv-progress">
               <strong>{percent(value, goal)}</strong>
               <div className="wv-goal">
@@ -566,6 +577,7 @@ export function Vault({
               </div>
             </div>
           )}
+          {target && !goal && <span>请在资本蓝图设置目标</span>}
           {trial ? (
             <Choices
               label="模拟对照"
@@ -577,7 +589,7 @@ export function Vault({
               }}
             />
           ) : goalOnly ? (
-            <span>{dateLabel} · 目标建设</span>
+            <span>{planned ? '规划情景 · 不计入实际资产' : dateLabel + ' · 目标建设'}</span>
           ) : (
             <>
               <div className="wv-date">
@@ -632,7 +644,7 @@ export function Vault({
             </div>
             {panel === '金库设置' && (
               <>
-                {!simulated && (
+                {!simulated && !planned && (
                   <div>
                     资产口径
                     <Choices
@@ -791,11 +803,11 @@ export function Vault({
                 <small>余额变化含资金进出，不等同于投资损益。</small>
               </>
             )}
-            {panel === '当期备注' && <p>{s.note}</p>}
+            {panel === '当期备注' && <p>{planned ? '蓝图规划值' : s.note}</p>}
             {panel === '资产详情' && (
               <>
                 <span>
-                  {simulated ? shown : scope} · {dateLabel}
+                  {planned ? '规划值 · ' + planned.name : simulated ? shown : scope} · {dateLabel}
                 </span>
                 <b>{cash(summary)}</b>
                 {info}

@@ -1,5 +1,7 @@
 'use client';
 import { GameShelf, ShelfSettings } from './GameShelf';
+import { live, checkBook } from './capitalPlan';
+import { MiniPlan, LongTargets, FirePreview, PlanTrend } from './PlanLinks';
 import { Blueprint } from './Blueprint';
 import { eligible as fireEligible } from './wealth';
 import { Eye, EyeOff } from 'lucide-react';
@@ -30,6 +32,7 @@ import {
   ChartNoAxesCombined,
   ClipboardCheck,
   Flame,
+  Layers3,
   Settings2,
   History,
   Upload,
@@ -131,6 +134,7 @@ const pageThemes: Record<string, string> = {
   配置与预算: 'allocation',
   配置执行: 'execution',
   主动账户: 'active',
+  资本蓝图: 'blueprint',
   'FIRE 进度': 'freedom',
   设置与数据: 'settings',
 };
@@ -158,7 +162,45 @@ function Dashboard() {
     [modal, setModal] = useState<'import' | 'flow' | 'reserve' | null>(null),
     [editing, setEditing] = useState<Snapshot | null>(null),
     [busy, setBusy] = useState(false);
-  const reload = async () => setState(await api('state'));
+  const reload = async () => {
+    let fresh: State = await api('state');
+    if (fresh.blueprint && !fresh.blueprints) {
+      try {
+        await api('blueprint', { kind: 'migrate', revision: 0 });
+        fresh = await api('state');
+      } catch {
+        fresh = await api('state').catch(() => fresh);
+        if (!fresh.blueprints) setToast('旧计划尚未迁移，原始配置仍在，请刷新重试');
+      }
+    }
+    if (fresh.blueprints) {
+      try {
+        checkBook(fresh.blueprints);
+      } catch {
+        setToast('蓝图版本暂时无法读取，其他数据仍可查看。请核对备份。');
+        fresh = { ...fresh, blueprints: undefined };
+      }
+    }
+    setState(fresh);
+  };
+  const [blueTab, openTab] = useState('');
+  useEffect(() => {
+    function jump() {
+      openTab('');
+      setPage('资本蓝图');
+      window.scrollTo(0, 0);
+    }
+    const q = new URLSearchParams(location.search);
+    const link =
+      q.get('blueprint') ??
+      (location.hash.startsWith('#blueprint') ? (location.hash.split('/')[1] ?? 'progress') : null);
+    if (link !== null) {
+      jump();
+      openTab(link);
+    }
+    window.addEventListener('show-blueprint', jump);
+    return () => window.removeEventListener('show-blueprint', jump);
+  }, []);
   useEffect(() => {
     if (new URLSearchParams(location.search).get('execution') === '1') setPage('配置执行');
     reload().catch((e) => setToast(e.message));
@@ -176,6 +218,7 @@ function Dashboard() {
       setToast(msg);
       return true;
     } catch (e) {
+      if (path === 'blueprint') await reload().catch(() => {});
       setToast((e as Error).message);
       return false;
     } finally {
@@ -225,6 +268,7 @@ function Dashboard() {
             ['配置与预算', ChartNoAxesCombined],
             ['配置执行', ClipboardCheck],
             ['主动账户', TrendingUp],
+            ['资本蓝图', Layers3],
             ['FIRE 进度', Flame],
             ['设置与数据', Settings2],
           ].map(([name, Icon]) => (
@@ -248,6 +292,7 @@ function Dashboard() {
                     'FIRE 进度': 'FIRE',
                     设置与数据: '设置',
                     主动账户: '主动',
+                    资本蓝图: '蓝图',
                   }[name as string]
                 }
               </span>
@@ -263,37 +308,44 @@ function Dashboard() {
       </aside>
       <main inert={modal !== null}>
         <div className="content">
-          <div className="page-heading">
-            <div>
-              <h1>{page === '总览' ? '资产总览' : page}</h1>
-              <p>
-                {page === '配置执行'
-                  ? '独立买卖记录 · 金额以人民币计'
-                  : latest
-                    ? `截至 ${latest.date.replaceAll('-', ' / ')} · ${state!.snapshots.length} 期记录`
-                    : '尚无记录 · 导入截图或手动录入资产'}
-              </p>
+          {(page !== '资本蓝图' || hidden) && (
+            <div className="page-heading">
+              <div>
+                <h1>{page === '总览' ? '资产总览' : page}</h1>
+                <p>
+                  {page === '配置执行'
+                    ? '独立买卖记录 · 金额以人民币计'
+                    : latest
+                      ? `截至 ${latest.date.replaceAll('-', ' / ')} · ${state!.snapshots.length} 期记录`
+                      : '尚无记录 · 导入截图或手动录入资产'}
+                </p>
+              </div>
+              <div className="wv-actions">
+                {v3 && page === '总览' ? (
+                  <div className="wv-heading-version">{versions}</div>
+                ) : (
+                  versions
+                )}
+                {(v3 || hidden || state?.blueprints || page === '资本蓝图') && (
+                  <button
+                    aria-label={hidden ? '显示金额' : '隐藏金额'}
+                    onClick={() => hide(!hidden)}
+                  >
+                    {hidden ? <Eye size={17} /> : <EyeOff size={17} />}
+                  </button>
+                )}
+                {!hidden && page !== '配置执行' && (
+                  <button className="primary" onClick={openImport}>
+                    <Plus size={17} />
+                    录入资产
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="wv-actions">
-              {v3 && page === '总览' ? (
-                <div className="wv-heading-version">{versions}</div>
-              ) : (
-                versions
-              )}
-              {(v3 || hidden) && (
-                <button aria-label={hidden ? '显示金额' : '隐藏金额'} onClick={() => hide(!hidden)}>
-                  {hidden ? <Eye size={17} /> : <EyeOff size={17} />}
-                </button>
-              )}
-              {!hidden && page !== '配置执行' && (
-                <button className="primary" onClick={openImport}>
-                  <Plus size={17} />
-                  录入资产
-                </button>
-              )}
-            </div>
-          </div>
-          {!hidden && page === '配置执行' && <ExecutionPanel hosted={hosted} />}
+          )}
+          {!hidden && page === '配置执行' && (
+            <ExecutionPanel hosted={hosted} version={state ? live(state) : undefined} />
+          )}
           {hidden ? (
             <div className="empty">已隐藏金额和资产视图</div>
           ) : page === '配置执行' ? null : !state ? (
@@ -327,6 +379,19 @@ function Dashboard() {
               )}
               {page === '主动账户' &&
                 (latest ? <ActiveAccount state={state} /> : <Empty onImport={openImport} />)}
+              {page === '资本蓝图' && (
+                <Blueprint
+                  state={state}
+                  action={action}
+                  busy={busy}
+                  start={blueTab}
+                  tools={
+                    <button aria-label="隐藏金额" onClick={() => hide(true)}>
+                      <EyeOff size={17} />
+                    </button>
+                  }
+                />
+              )}
               {page === 'FIRE 进度' && <Fire v3={v3} state={state} action={action} busy={busy} />}
               {page === '设置与数据' && (
                 <DataSettings v3={v3} state={state} action={action} busy={busy} notify={setToast} />
@@ -346,7 +411,7 @@ function Dashboard() {
           </footer>
         </div>
       </main>
-      {toast && (
+      {!hidden && toast && (
         <div role="status" className="toast" inert={modal !== null}>
           <Info size={18} />
           {toast}
@@ -447,6 +512,7 @@ function Overview({
   const [range, setRange] = useState('ALL'),
     [allHoldings, setAllHoldings] = useState(false),
     [budget, setBudget] = useState(false),
+    [long, setLong] = useState(false),
     [selected, setSelected] = useState(['cash_management', 'us_stocks', 'gold']),
     [unit, setUnit] = useState(false);
   const policy = policyAt(state, latest.date);
@@ -686,47 +752,63 @@ function Overview({
             <Section
               title="配置与目标"
               subtitle={
-                v3 ? undefined : `现金目标取 ${pct(policy.cash)} 与 ${wan(policy.cap)} 万元的较小值`
+                v3 || long
+                  ? undefined
+                  : `现金目标取 ${pct(policy.cash)} 与 ${wan(policy.cap)} 万元的较小值`
               }
             >
-              <Toggle budget={budget} setBudget={setBudget} />
+              <Toggle
+                budget={budget}
+                setBudget={(v) => {
+                  setBudget(v);
+                  setLong(false);
+                }}
+                long={long}
+                select={() => setLong(true)}
+              />
             </Section>
-            {a.invalid && (
-              <div className="notice warning">
-                预留超过来源余额，预算暂显示实际持有。请调整预留。
-              </div>
-            )}
-            {v3 ? (
-              <div className="wv-split">
-                {orbit}
-                <div className="wv-key">
-                  {(Object.keys(groups) as Group[]).map((g) => (
-                    <div key={g}>
-                      <i style={{ background: groups[g].color }} />
-                      <span>
-                        {groups[g].name}
-                        {g !== 'CASH' && '收益'}
-                      </span>
-                      <span>{pct(a.sums[g] / Math.max(t, 1))}</span>
+            {long ? (
+              <MiniPlan state={state} />
+            ) : (
+              <>
+                {a.invalid && (
+                  <div className="notice warning">
+                    预留超过来源余额，预算暂显示实际持有。请调整预留。
+                  </div>
+                )}
+                {v3 ? (
+                  <div className="wv-split">
+                    {orbit}
+                    <div className="wv-key">
+                      {(Object.keys(groups) as Group[]).map((g) => (
+                        <div key={g}>
+                          <i style={{ background: groups[g].color }} />
+                          <span>
+                            {groups[g].name}
+                            {g !== 'CASH' && '收益'}
+                          </span>
+                          <span>{pct(a.sums[g] / Math.max(t, 1))}</span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              orbit
+                  </div>
+                ) : (
+                  orbit
+                )}
+                {v3 ? (
+                  <details className="wv-targets">
+                    <summary>目标与差额</summary>
+                    <p>
+                      现金目标取 {pct(policy.cash)} 与 {wan(policy.cap)} 万元的较小值
+                    </p>
+                    <AllocationBars state={state} snapshot={latest} budget={budget} />
+                  </details>
+                ) : (
+                  <AllocationBars state={state} snapshot={latest} budget={budget} />
+                )}
+                <div className="quiet-note">现金上限释放的目标比例分配给进取资产。</div>
+              </>
             )}
-            {v3 ? (
-              <details className="wv-targets">
-                <summary>目标与差额</summary>
-                <p>
-                  现金目标取 {pct(policy.cash)} 与 {wan(policy.cap)} 万元的较小值
-                </p>
-                <AllocationBars state={state} snapshot={latest} budget={budget} />
-              </details>
-            ) : (
-              <AllocationBars state={state} snapshot={latest} budget={budget} />
-            )}
-            <div className="quiet-note">现金上限释放的目标比例分配给进取资产。</div>
           </section>
           {!v3 && observations}
         </div>
@@ -995,22 +1077,35 @@ function Section({
     </div>
   );
 }
-function Toggle({ budget, setBudget }: { budget: boolean; setBudget: (b: boolean) => void }) {
+function Toggle({
+  budget,
+  setBudget,
+  long,
+  select,
+}: {
+  long: boolean;
+  select: () => void;
+  budget: boolean;
+  setBudget: (b: boolean) => void;
+}) {
   return (
     <div className="segmented">
       <button
-        aria-pressed={!budget}
-        className={!budget ? 'selected' : ''}
+        aria-pressed={!long && !budget}
+        className={!long && !budget ? 'selected' : ''}
         onClick={() => setBudget(false)}
       >
         当前持有
       </button>
       <button
-        aria-pressed={budget}
-        className={budget ? 'selected' : ''}
+        aria-pressed={!long && budget}
+        className={!long && budget ? 'selected' : ''}
         onClick={() => setBudget(true)}
       >
         资本预算
+      </button>
+      <button className={long ? 'selected' : ''} aria-pressed={long} onClick={select}>
+        资本蓝图
       </button>
     </div>
   );
@@ -1252,6 +1347,7 @@ function Records({
           </label>
         )}
       </div>
+      {!flowTab && <PlanTrend state={state} />}
       {!flowTab ? (
         <div className="table-scroll records-table">
           <table>
@@ -1558,6 +1654,7 @@ function AllocationPage({
   onReserve: () => void;
   action: Action;
 }) {
+  const [long, setLong] = useState(false);
   const s = state.snapshots.at(-1);
   if (!s) return <div className="empty">先录入一期资产，开始观察配置。</div>;
   const actual = allocation(state, s),
@@ -1569,21 +1666,37 @@ function AllocationPage({
     active.set(r.id, r);
   return (
     <>
-      <div className="two-columns">
-        <section>
-          <Section title="当前持有配置" />
-          <AllocationBars state={state} snapshot={s} />
-        </section>
-        <section>
-          <Section title="资本预算配置" subtitle="含待部署资金" />
-          {budget.invalid && (
-            <div className="notice warning">
-              预留超过余额，请更新预留；当前预算图暂按持有口径显示。
-            </div>
-          )}
-          <AllocationBars state={state} snapshot={s} budget />
-        </section>
+      <div className="segmented" role="group" aria-label="目标口径">
+        {['当前配置', '远期蓝图'].map((name, i) => (
+          <button
+            key={name}
+            aria-pressed={long === !!i}
+            className={long === !!i ? 'selected' : ''}
+            onClick={() => setLong(!!i)}
+          >
+            {name}
+          </button>
+        ))}
       </div>
+      {long ? (
+        <LongTargets state={state} />
+      ) : (
+        <div className="two-columns">
+          <section>
+            <Section title="当前持有配置" />
+            <AllocationBars state={state} snapshot={s} />
+          </section>
+          <section>
+            <Section title="资本预算配置" subtitle="含待部署资金" />
+            {budget.invalid && (
+              <div className="notice warning">
+                预留超过余额，请更新预留；当前预算图暂按持有口径显示。
+              </div>
+            )}
+            <AllocationBars state={state} snapshot={s} budget />
+          </section>
+        </div>
+      )}
       <section className="panel">
         <Section title="待部署资金">
           <button onClick={onReserve}>
@@ -1821,7 +1934,7 @@ function Fire({
           note="不是每月到账收入"
         />
       </div>
-      {v3 && latest && <Blueprint state={state} busy={busy} action={action} />}
+      <FirePreview state={state} />
       <section className="panel">
         <Section title="FIRE 参数" subtitle="参数按生效日期保存。历史页面使用当时有效的参数。" />
         <label className="date-field">
