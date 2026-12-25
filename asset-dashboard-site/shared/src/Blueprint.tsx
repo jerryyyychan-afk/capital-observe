@@ -1093,7 +1093,7 @@ export function Blueprint({ state, busy, action, tools, start }: Props) {
                     <div className="bp-number">{ratio(n, p.goal)}</div>
                   </div>
                 </div>
-                <Meter value={n ?? 0} goal={p.goal} color="#9ee6d8" />
+                <Meter value={n ?? 0} goal={p.goal} color="var(--bp-progress)" />
                 <div className="bp-line">
                   <span>{deltaText(n, p.goal)}</span>
                   {stage != null && n != null && (

@@ -158,6 +158,12 @@
   --theme-edge: #e8b7c738;
   --page-material: url('/materials/glass-rose.webp');
 }
+.app[data-theme='blueprint'],
+.nav[data-theme='blueprint'] {
+  --theme-accent: #ffe486;
+  --theme-edge: #ffe48650;
+  --page-material: url('/materials/glass-mint.webp');
+}
 .app[data-theme='freedom'],
 .nav[data-theme='freedom'] {
   --theme-accent: #d0ec9c;

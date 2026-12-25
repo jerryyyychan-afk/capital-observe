@@ -1,7 +1,20 @@
-[data-theme='blueprint'] {
-  --theme-accent: #9ee5df;
-  --theme-edge: #90cecc40;
-  --page-material: url('/materials/glass-blue.webp');
+/* Use the glass texture for luminance only. Keep the gold tint local to this tab. */
+.app[data-theme] .nav.active[data-theme='blueprint'],
+.app[data-theme='blueprint'] .bp :is(button.primary, .segmented button.selected) {
+  background:
+    linear-gradient(100deg, #1414148c, #19171345 65%, transparent),
+    #b89540 var(--page-material) center 79% / cover;
+  background-blend-mode: normal, luminosity;
+  border-color: var(--theme-edge);
+}
+.app[data-theme='blueprint'] .bp .panel {
+  background-color: #98804b;
+  background-image: linear-gradient(#151516eb, #151516d9), var(--page-material);
+  background-blend-mode: normal, luminosity;
+}
+.bp :is(.bp-title small:first-child, .bp-history strong),
+.bp .bp-block :is(.bp-changed td:last-child, .bp-subtotal td) {
+  color: var(--theme-accent);
 }
 .bp,
 .bp-block,
@@ -40,11 +53,6 @@
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.bp-title small:first-child,
-.bp-changed td:last-child,
-.bp-subtotal td {
-  color: #94e5dc;
-}
 .bp :is(small, p),
 .bp-block small,
 .bp-ledger small,
@@ -61,13 +69,14 @@
 .bp :is(.bp-warning, [role='alert']) {
   color: #ffc5aa;
 }
-.bp .bp-overview.panel {
+.app[data-theme='blueprint'] .bp .bp-overview.panel {
   display: grid;
   gap: var(--space-4);
   background:
-    linear-gradient(110deg, #081519f2, #0b212de6 53%, #0a243796),
-    var(--page-material) center 68% / cover;
-  border: 1px solid #94dbd739;
+    linear-gradient(110deg, #151618f5, #1a1916df 44%, #17161180 78%, #1b181447),
+    #a98a35 var(--page-material) center 75% / cover;
+  background-blend-mode: normal, luminosity;
+  border: 1px solid var(--theme-edge);
   padding: var(--space-8);
 }
 .bp-number,
@@ -87,8 +96,16 @@
 }
 .bp-goal .bp-number {
   font-size: var(--font-display);
-  color: #b3efe4;
+  color: var(--theme-accent);
   margin-top: var(--space-2);
+}
+.bp-overview {
+  --bp-progress: linear-gradient(90deg, #ce9e40, var(--theme-accent) 76%, #fff3bf);
+}
+.bp .bp-overview small,
+.bp .bp-block label:not(.bp-inline),
+.bp .bp-title small:last-child {
+  color: #c9c4b5;
 }
 .bp-meter {
   display: block;
@@ -111,7 +128,7 @@
   gap: var(--card-gap);
 }
 .bp-rates {
-  border-top: 1px solid #b4dbe625;
+  border-top: 1px solid #ebd89930;
   padding-top: var(--space-4);
 }
 .bp-rates div {
@@ -180,7 +197,7 @@
   text-align: left;
 }
 .bp-subtotal {
-  background: #9ee6d811;
+  background: #ffe48610;
 }
 .bp-block label:not(.bp-inline) {
   display: grid;
@@ -215,9 +232,6 @@
   display: grid;
   gap: var(--space-2);
   overflow-wrap: anywhere;
-}
-.bp-history strong {
-  color: #ace9df;
 }
 .bp-block .wv-choices,
 .bp .wv-choices {
@@ -289,8 +303,13 @@
   }
 }
 @media (max-width: 760px) {
-  .bp .bp-overview.panel {
+  .app[data-theme='blueprint'] .bp .bp-overview.panel {
     padding: var(--space-4);
+    background-position: center, left top;
+    background-size: cover, max(100%, 560px) 112%;
+    background-image:
+      linear-gradient(140deg, #151618f2, #1a1916c9 62%, #17161185 89%, #1b181449),
+      var(--page-material);
   }
   .bp-overview .bp-goal {
     display: flex;
