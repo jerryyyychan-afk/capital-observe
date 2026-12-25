@@ -180,9 +180,7 @@
   border-radius: var(--radius-control);
   padding: var(--card-padding);
   border: 1px solid var(--theme-edge);
-  background:
-    linear-gradient(95deg, #101b1de6, #1623209e),
-    var(--page-material) center 75% / cover;
+  background: var(--glass-fill);
   gap: var(--space-4);
 }
 .wv-banner .wv-head > div:last-child {
@@ -745,8 +743,7 @@
 .wv-vault .wv-bottom .wv-modes button[aria-pressed='true'],
 .wv-vault .wv-extra button[aria-pressed='true'],
 .wv-vault .wv-track button {
-  background: #122730 var(--page-material, url('/materials/glass-blue.webp')) center/100% 100%
-    no-repeat;
+  background: var(--glass-selected);
   border: 1px solid #a0e9e45c;
   color: #f2fffd;
   box-shadow: inset 0 1px 4px #c6faff18;
@@ -1083,10 +1080,6 @@
   flex: 1;
   padding: var(--card-padding);
 }
-.app[data-theme] .wv-overview :is(.analysis-side > .allocation-instrument, .main-analysis) {
-  background: radial-gradient(ellipse at 65% 100%, #14283070, transparent 78%), #0b161d;
-  box-shadow: inset 0 0 0 1px #85c9e130;
-}
 .wv-overview .main-analysis {
   grid-column: span 2;
   min-height: clamp(330px, 21.5vw, 416px);
@@ -1373,10 +1366,13 @@
     pointer-events: none;
   }
 }
-.wv-vault.gs-host[open] {
+.wv-vault.gs-host.wv-full[open] {
   background:
     radial-gradient(ellipse at 17% 128%, #0e3839, transparent 52%),
     linear-gradient(112deg, #011013 24%, #06191e 55%, #162335);
+}
+.gs-host.wv-cover .gs-stage {
+  background: linear-gradient(100deg, #00151a5c, transparent 65%, #08153235);
 }
 .gs-stage {
   position: absolute;

@@ -1,3 +1,4 @@
+import { GlassLens } from './interactions';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Pause,
@@ -223,6 +224,7 @@ export function GameShelf({
           expand(false);
         }}
       >
+        {!full && <GlassLens />}
         <div className="gs-stage">
           <canvas
             ref={canvas}

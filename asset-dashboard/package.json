@@ -13,6 +13,7 @@
     "ui:check": "node scripts/check-ui-tokens.mjs"
   },
   "dependencies": {
+    "@liqui-design/glass": "0.8.0",
     "lucide-react": "^0.468.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

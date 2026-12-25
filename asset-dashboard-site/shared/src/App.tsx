@@ -10,7 +10,7 @@ import { ActiveAccount } from './ActiveAccount';
 import { livingReserve } from './capital-v2';
 import { recognizeScreenshot } from './browser-ocr';
 import { assessDraft } from './draft-validation';
-import { DataHint, useCardLight, type DetailRow } from './interactions';
+import { DataHint, GlassLens, useCardLight, type DetailRow } from './interactions';
 import React, { useState, useEffect, useRef, useId } from 'react';
 import {
   AreaChart,
@@ -242,8 +242,9 @@ function Dashboard() {
     setModal('import');
   };
   return (
-    <div className="app" data-theme={pageThemes[page]} {...cardLight}>
+    <div className="app dark" data-theme={pageThemes[page]} {...cardLight}>
       <aside className="sidebar" inert={modal !== null}>
+        <GlassLens />
         <a
           className="brand"
           href="#"
@@ -633,6 +634,7 @@ function Overview({
           <GameShelf state={state} amount={t} delta={delta} />
         ) : (
           <div className="wealth">
+            <GlassLens />
             <div className="label">
               总资产 <span className="tag">CNY</span>
             </div>
@@ -650,6 +652,7 @@ function Overview({
         <section className="chart-section main-analysis">
           <Section title="总资产趋势" subtitle="万元">
             <div className="segmented">
+              <GlassLens capsule />
               {['1', '3', '6', 'YTD', 'ALL'].map((r) => (
                 <button
                   aria-pressed={range === r}
@@ -1090,6 +1093,7 @@ function Toggle({
 }) {
   return (
     <div className="segmented">
+      <GlassLens capsule />
       <button
         aria-pressed={!long && !budget}
         className={!long && !budget ? 'selected' : ''}
