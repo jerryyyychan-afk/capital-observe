@@ -623,7 +623,7 @@ function Overview({ state, latest, prev }: { state: State; latest: Snapshot; pre
         <section className="chart-section main-analysis">
           <Section title="总资产趋势" subtitle="万元">
             <div className="segmented">
-              <GlassLens capsule />
+              <GlassLens grouped />
               {['1', '3', '6', 'YTD', 'ALL'].map((r) => (
                 <button
                   aria-pressed={range === r}
@@ -994,7 +994,8 @@ function Overview({ state, latest, prev }: { state: State; latest: Snapshot; pre
 const tipStyle = {
   background: 'var(--glass-overlay)',
   border: '1px solid var(--glass-line)',
-  borderRadius: 8,
+  borderRadius: 'var(--radius-inlay)',
+  cornerShape: 'var(--corner-shape)',
   color: '#edf2ed',
   fontSize: 'var(--font-caption)',
 };
@@ -1040,7 +1041,7 @@ function Toggle({
 }) {
   return (
     <div className="segmented">
-      <GlassLens capsule />
+      <GlassLens grouped />
       <button
         aria-pressed={!long && !budget}
         className={!long && !budget ? 'selected' : ''}

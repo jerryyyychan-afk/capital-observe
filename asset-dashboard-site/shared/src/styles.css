@@ -37,7 +37,6 @@ button,
   border: 1px solid #393a3c;
   background: #202123;
   color: #dadbdd;
-  border-radius: var(--radius-small);
   padding: var(--space-2) var(--space-3);
   transition:
     background-color 150ms ease-out,
@@ -90,7 +89,6 @@ textarea {
   background: #161719;
   color: #e3e4e6;
   border: 1px solid #3a3b3d;
-  border-radius: var(--radius-small);
   padding: var(--space-2) var(--space-3);
   min-width: 0;
   max-width: 100%;
@@ -337,7 +335,6 @@ main {
   letter-spacing: 1px;
   border: 1px solid #38393b;
   padding: var(--space-1) var(--space-1);
-  border-radius: var(--radius-small);
   color: #959698;
 }
 .wealth-number {
@@ -423,8 +420,6 @@ main {
   gap: var(--space-1);
   background: #1e1f21;
   border: 1px solid #2e2f31;
-  border-radius: var(--radius-small);
-  padding: var(--space-1);
 }
 .segmented button {
   padding: var(--space-1) var(--space-2);
@@ -432,7 +427,6 @@ main {
   background: none;
   font-size: var(--font-caption);
   color: #8d8e90;
-  border-radius: var(--radius-small);
 }
 .segmented button.selected {
   background: #37383a;
@@ -523,13 +517,11 @@ main {
 .track {
   height: 5px;
   background: #2b2c2e;
-  border-radius: var(--radius-small);
   margin: var(--space-3) 0 var(--space-2);
   position: relative;
 }
 .track > :is(div, span) {
   height: 100%;
-  border-radius: var(--radius-small);
   transition: width 0.35s;
 }
 .track > i {
@@ -599,7 +591,6 @@ main {
 }
 .chips button,
 .chips > span {
-  border-radius: var(--radius-small);
   font-size: var(--font-caption);
   color: #88898b;
   border: 1px solid #333436;
@@ -672,7 +663,6 @@ footer > span:first-child {
   width: 80px;
   height: 80px;
   transform: rotate(45deg);
-  border-radius: var(--radius-control);
 }
 .welcome-art div:nth-child(2) {
   width: 105px;
@@ -699,7 +689,6 @@ footer > span:first-child {
   padding: var(--space-3) var(--space-4);
   background: #1e1f21;
   border: 1px solid #333436;
-  border-radius: var(--radius-small);
   color: #919294;
   font-size: var(--font-caption);
   line-height: var(--leading-copy);
@@ -724,7 +713,6 @@ footer > span:first-child {
   flex-direction: row;
   align-items: center;
   border: 1px solid var(--line);
-  border-radius: var(--radius-small);
   padding: 0 var(--space-2);
 }
 .search input {
@@ -933,7 +921,6 @@ tr:hover td {
   color: #e3e4e6;
   padding: var(--space-4) var(--space-4);
   border: 1px solid #68696b;
-  border-radius: var(--radius-control);
   box-shadow: 0 10px 50px #0008;
   max-width: min(680px, 90vw);
 }
@@ -956,7 +943,6 @@ tr:hover td {
 .modal {
   background: #1a1b1d;
   border: 1px solid #3f4042;
-  border-radius: var(--radius-control);
   width: 590px;
   max-width: 100%;
   max-height: 94vh;
@@ -1014,7 +1000,6 @@ tr:hover td {
   padding: var(--space-6);
   border: 1px dashed #565759;
   background: #212224;
-  border-radius: var(--radius-small);
   margin-bottom: var(--space-3);
   color: #c3c4c6;
 }
@@ -1043,7 +1028,6 @@ tr:hover td {
   overflow: auto;
   background: #131416;
   padding: var(--space-3);
-  border-radius: var(--radius-small);
 }
 .source-pane img {
   width: 100%;
@@ -1116,7 +1100,6 @@ tr:hover td {
   align-items: center;
   background: #212224;
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-small);
   border: 1px solid transparent;
   font-size: var(--font-caption);
 }
@@ -1548,7 +1531,6 @@ nav {
   position: relative;
   width: auto;
   padding: 0 var(--space-3);
-  border-radius: 0;
   font-size: var(--font-caption);
   color: #a0a3ad;
 }
@@ -1611,7 +1593,6 @@ main {
 }
 button,
 .button {
-  border-radius: var(--radius-small);
   background: #202228;
   border-color: #363840;
   color: #d5d7de;
@@ -1718,14 +1699,11 @@ h2 {
 .segmented {
   background: #191b20;
   border-color: #30333b;
-  border-radius: var(--radius-small);
-  padding: var(--space-1);
   gap: var(--space-1);
 }
 .segmented button {
   font-size: var(--font-caption);
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-small);
   color: #969ba8;
 }
 .segmented button.selected {
@@ -1834,7 +1812,7 @@ tr:hover td {
 .asset-name > i {
   width: 7px;
   height: 7px;
-  border-radius: var(--radius-small);
+  border-radius: 50%;
 }
 .group-label {
   color: #9299a8;
@@ -1909,7 +1887,6 @@ textarea {
 .modal {
   background: #181b22;
   border-color: #424857;
-  border-radius: var(--radius-control);
 }
 .modal-footer {
   background: #181b22;
@@ -2126,7 +2103,7 @@ footer {
 .execution details { margin-block: var(--space-4); }
 .execution details summary { cursor: pointer; }
 .execution p { overflow-wrap: anywhere; }
-.execution-feedback { padding: var(--space-4); border: 1px solid currentColor; border-radius: var(--radius-control); }
+.execution-feedback { padding: var(--space-4); border: 1px solid currentColor; }
 .execution-audit { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--card-gap); }
 .execution-audit pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .execution-cards,.execution-form,.execution-audit { grid-template-columns: minmax(0,1fr); } }
@@ -2138,7 +2115,7 @@ footer {
 .execution-asset-picker { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: var(--space-2); margin-block: var(--space-4); }
 .execution-asset-picker button { min-width: 0; }
 .execution-asset-picker button[aria-pressed="true"] { border-color: var(--theme-accent); color: var(--theme-accent); }
-.execution-new-product { padding: var(--space-4); border-radius: var(--radius-control); background: rgba(255,255,255,.03); }
+.execution-new-product { padding: var(--space-4); background: rgba(255,255,255,.03); }
 .execution-new-product p, .execution-hint { color: var(--muted); }
 .execution-entry { scroll-margin-top: calc(var(--space-16) + var(--space-16)); }
 .execution-overview > .execution-cards { margin-block: var(--space-4); }
@@ -2182,7 +2159,6 @@ footer {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-4);
-  border-radius: var(--radius-control);
   background: #1c242b;
   border: 1px solid #c9e5f224;
 }
@@ -2204,7 +2180,6 @@ footer {
   color: var(--plan-tone);
   background: color-mix(in srgb, var(--plan-tone) 10%, transparent);
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-pill);
 }
 .plan-amount {
   font-size: var(--font-section);

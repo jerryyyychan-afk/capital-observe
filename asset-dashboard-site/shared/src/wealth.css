@@ -42,9 +42,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1);
   background: #080e128a;
-  border-radius: var(--radius-control);
   max-width: 100%;
   min-width: 0;
   overflow: auto;
@@ -61,7 +59,6 @@
   border: 1px solid transparent;
   min-height: var(--control-compact);
   padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-control);
   font-size: var(--font-body);
   flex-shrink: 0;
   box-shadow: none;
@@ -170,14 +167,13 @@
   display: block;
   height: 10px;
   background: repeating-linear-gradient(90deg, #ca7973 0 20px, #f8dfc7 20px 24px);
-  border-radius: var(--radius-small);
+  border-radius: var(--radius-pill);
 }
 .wv-plan.wv-grid {
   margin: 0;
   padding: var(--card-padding);
 }
 .wv-grid .wv-banner {
-  border-radius: var(--radius-control);
   padding: var(--card-padding);
   border: 1px solid var(--theme-edge);
   background: var(--glass-fill);
@@ -214,7 +210,6 @@
 .wv-buckets > div {
   background: #101719bc;
   border: 1px solid #ffffff15;
-  border-radius: var(--radius-control);
   padding: var(--space-4);
   align-content: start;
 }
@@ -283,7 +278,6 @@
     flex-wrap: wrap;
   }
   .wv-choices button {
-    min-height: var(--control-height);
     font-size: var(--font-caption);
   }
   .wv-grid small,
@@ -326,7 +320,6 @@
   padding: 0;
   color: #f2f4f6;
   border: 0;
-  border-radius: var(--radius-card);
   background: #101419;
   font-variant-numeric: tabular-nums;
 }
@@ -489,15 +482,12 @@
 }
 .wv-bottom > .wv-choices {
   width: min(100%, 540px);
-  padding: var(--space-2);
-  border-radius: var(--radius-pill);
   display: flex;
   flex-wrap: nowrap;
   gap: 0;
   scrollbar-width: none;
 }
 .wv-bottom > .wv-choices button {
-  border-radius: var(--radius-pill);
   color: #bbc8d5;
   flex: 1 1 auto;
   min-width: 0;
@@ -524,11 +514,9 @@
   font-size: var(--font-caption);
   padding: var(--space-1) var(--space-2);
   margin-top: var(--space-2);
-  border-radius: var(--radius-control);
 }
 .wv-extra {
   display: grid;
-  border-radius: var(--radius-card);
   font-size: var(--font-caption);
   animation: wv-in 0.32s ease;
 }
@@ -537,7 +525,6 @@
 }
 .wv-extra :is(.wv-choices, .wv-strip) {
   background: transparent;
-  padding: 0;
   flex-wrap: nowrap;
 }
 .wv-extra .wv-strip {
@@ -580,7 +567,6 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: var(--space-4) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
   border: 1px solid #a4d2ef30;
   background: #101820ef;
   backdrop-filter: blur(24px);
@@ -662,9 +648,6 @@
     bottom: var(--space-2);
     padding-inline: var(--space-1);
   }
-  .wv-bottom > .wv-choices {
-    padding: var(--space-1);
-  }
   .wv-bottom > .wv-choices button {
     padding: 0;
     font-size: var(--font-caption);
@@ -700,9 +683,6 @@
     bottom: var(--space-1);
     gap: var(--space-1);
   }
-  .wv-full .wv-bottom > .wv-choices {
-    padding: var(--space-1);
-  }
   .wv-full .wv-bottom > .wv-choices button {
     min-height: 28px;
   }
@@ -722,14 +702,7 @@
     inset 0 1px #ffffff08,
     0 6px 22px #0003;
 }
-.wv-bottom .wv-modes,
-.wv-bottom .wv-date {
-  border-radius: var(--radius-pill);
-  padding: var(--space-1);
-}
-.wv-bottom .wv-date {
-  padding-inline: var(--space-3);
-}
+
 .wv-vault .wv-modes button {
   display: flex;
   justify-content: center;
@@ -866,12 +839,6 @@
     flex-direction: column;
     gap: var(--space-1);
     padding: var(--space-1) 0;
-  }
-  .wv-bottom .wv-modes {
-    border-radius: var(--radius-card);
-  }
-  .wv-vault .wv-modes button {
-    border-radius: var(--radius-control);
   }
   .wv-bottom .wv-extra {
     padding: var(--space-2);
@@ -1102,7 +1069,6 @@
   margin-bottom: 0;
 }
 .wv-overview .segmented {
-  border: 1px solid #aecada21;
   display: flex;
   min-height: 40px;
 }
@@ -1618,7 +1584,6 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  border-radius: var(--radius-pill);
   border: 1px solid #b0e0ed38;
   background: var(--glass-float);
   color: #f2fcff;
@@ -1649,7 +1614,6 @@
   background: transparent;
   min-width: 38px;
   padding: var(--space-2);
-  border-radius: var(--radius-pill);
 }
 .gs-dock button:hover,
 .gs-tools button:hover {
@@ -1663,7 +1627,6 @@
   color: #f1f9fc;
   text-decoration: none;
   text-shadow: 0 2px 12px #001018cc;
-  border-radius: var(--radius-small);
 }
 .gs-host.wv-cover .gs-info {
   position: absolute;
@@ -1741,7 +1704,6 @@
   text-shadow: none;
   font-weight: 600;
   padding: 0 var(--space-1);
-  border-radius: var(--radius-small);
 }
 .gs-info:hover .gs-store {
   color: white;
@@ -1765,7 +1727,6 @@
   color: #abf8d9;
   background: #27695885;
   padding: 0 var(--space-1);
-  border-radius: var(--radius-small);
 }
 .gs-quote strong {
   color: #fff;
@@ -1776,7 +1737,6 @@
   align-items: center;
   justify-content: center;
   width: min(48vw, 320px);
-  border-radius: var(--radius-pill);
   background: var(--glass-selected);
   padding: var(--space-2) var(--space-4);
   gap: var(--space-1);

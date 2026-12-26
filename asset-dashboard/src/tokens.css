@@ -19,9 +19,19 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  --radius-small: 6px;
-  --radius-control: 12px;
-  --radius-card: 20px;
+  /* Optical sizes. Keep circular fallback radii unscaled. */
+  --corner-scale: 1;
+  --corner-inset: 1;
+  --radius-small: calc(5px * var(--corner-scale));
+  --radius-compact: calc(8px * var(--corner-scale));
+  --radius-control: calc(10px * var(--corner-scale));
+  --radius-inlay: calc(14px * var(--corner-scale));
+  --radius-card: calc(24px * var(--corner-scale));
+  --sidebar-inset: var(--space-3);
+  --hairline: 1px;
+  --group-inset: var(--space-1);
+  --group-padding: calc(var(--group-inset) - var(--hairline));
+  --radius-option: calc(var(--radius-control) - var(--group-inset) * var(--corner-inset));
   --radius-pill: 999px;
 
   --card-gap: var(--space-3);
@@ -48,5 +58,145 @@
     --card-padding: var(--space-4);
     --page-gutter: var(--space-3);
     --control-height: 44px;
+    --control-compact: calc(var(--control-height) - 2 * var(--group-inset));
   }
+}
+
+/* Continuous corners, calibrated to the same diagonal cut as a round corner.
+   https://seraphicqaq.github.io/css-continuous-corners/demo/ */
+@supports (corner-shape: superellipse(2)) {
+  :root {
+    --corner-shape: superellipse(2);
+    --corner-scale: 1.84;
+    --corner-inset: 1.75;
+  }
+}
+
+/* Choose the shape by function. Selected, hover, focus and disabled states
+   only change the finish. Leave charts, rails, thumbs and dots alone. */
+button,
+.button,
+.search,
+.brand-mark,
+.terminal-mark,
+input:not([type='range'], [type='checkbox'], [type='radio'], [type='file']),
+select,
+textarea,
+.gs-info,
+button.data-hint-trigger.dial-hint {
+  border-radius: var(--radius-control);
+  corner-shape: var(--corner-shape);
+}
+.chips > :is(button, span),
+.date-chips label,
+.glass-toggle,
+.tuner-heading button,
+.glass-schemes :is(button, input, select),
+.tilt-control button,
+.wv-run button,
+.wv-tag {
+  border-radius: var(--radius-compact);
+  corner-shape: var(--corner-shape);
+}
+.tag,
+.insight > span,
+.plan-state,
+.gs-quote b,
+button.data-hint-trigger {
+  border-radius: var(--radius-small);
+  corner-shape: var(--corner-shape);
+}
+
+.table-scroll,
+.notice,
+.toast,
+.source-pane,
+.dropzone,
+.welcome-art div,
+.journal-plan,
+.execution-feedback,
+.execution-new-product,
+.bp-tip,
+.data-hint,
+.recharts-default-tooltip,
+.wv-buckets > div,
+.wv-banner {
+  border-radius: var(--radius-inlay);
+  corner-shape: var(--corner-shape);
+}
+.sidebar,
+.wealth,
+.summary-stats,
+.chart-section,
+.allocation-instrument,
+.main-analysis,
+.analysis-side > section,
+.holdings-section,
+.history-grid > section,
+.two-columns > section,
+.panel,
+.metric,
+.insight,
+.fire-metrics > div,
+.records-table,
+.bp-card,
+.modal,
+.wv-vault,
+.glass-tuner,
+.wv-extra {
+  border-radius: var(--radius-card);
+  corner-shape: var(--corner-shape);
+}
+.wv-sheet {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  corner-shape: var(--corner-shape);
+}
+/* An inset card with generous breathing room reads as an independent inlay.
+   A flush child shares the parent's clipping edge. */
+:is(.panel, .modal, .bp-card) :is(.panel, .bp-card, .records-table, .metric, .insight) {
+  border-radius: var(--radius-inlay);
+}
+.modal-footer {
+  border-radius: 0 0 calc(var(--radius-card) - var(--hairline) * var(--corner-inset))
+    calc(var(--radius-card) - var(--hairline) * var(--corner-inset));
+  corner-shape: var(--corner-shape);
+}
+
+/* Match the inset measured from the OUTSIDE of the border. */
+@media (min-width: 961px) {
+  .sidebar .nav {
+    border-radius: calc(
+      var(--radius-card) - (var(--sidebar-inset) + var(--hairline)) * var(--corner-inset)
+    );
+  }
+}
+.segmented,
+.wv-choices,
+.wv-strip,
+.wv-date,
+.glass-tabs {
+  border-radius: var(--radius-control);
+  corner-shape: var(--corner-shape);
+}
+:is(.segmented, .wv-choices, .wv-strip, .wv-date, .glass-tabs) > button {
+  border-radius: var(--radius-option);
+  corner-shape: inherit;
+}
+.gs-dock {
+  border-radius: var(--radius-inlay);
+  corner-shape: var(--corner-shape);
+}
+.gs-dock > :is(button, .gs-info) {
+  border-radius: calc(
+    var(--radius-inlay) - (var(--space-2) + var(--hairline)) * var(--corner-inset)
+  );
+  corner-shape: inherit;
+}
+
+/* An icon in a circular well must stay circular at every smoothing level. */
+.wv-vault :is(.wv-settings, .wv-enter, .wv-track button, .wv-sheet .wv-head button),
+.gs-tools button.gs-circle,
+button.orbit-hint {
+  border-radius: 50%;
+  corner-shape: round;
 }

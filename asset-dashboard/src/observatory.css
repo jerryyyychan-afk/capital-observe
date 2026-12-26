@@ -32,7 +32,6 @@
   align-items: stretch;
   gap: 0;
   border: 1px solid #222126;
-  border-radius: var(--radius-card);
   background: #141416;
 }
 .brand {
@@ -44,7 +43,6 @@
   width: 34px;
   height: 36px;
   padding: var(--space-2);
-  border-radius: var(--radius-control);
   background: #a597ff;
   gap: var(--space-1);
   align-items: end;
@@ -52,7 +50,6 @@
 .terminal-mark i {
   background: #242033;
   width: 4px;
-  border-radius: var(--radius-small);
   height: 10px;
 }
 .terminal-mark i:nth-child(2) {
@@ -71,7 +68,6 @@
   width: 100%;
   min-height: 48px;
   padding: var(--space-3) var(--space-3);
-  border-radius: var(--radius-control);
   font-size: var(--font-caption);
   gap: var(--space-3);
 }
@@ -132,12 +128,10 @@ h2 {
 }
 button,
 .button {
-  border-radius: var(--radius-control);
   background: #26252c;
   border-color: #37353f;
 }
 button.primary {
-  border-radius: var(--radius-pill);
   padding: var(--space-3) var(--space-4);
   color: #fff;
   background: #7660e8;
@@ -165,7 +159,6 @@ textarea:focus {
 }
 .wealth {
   padding: var(--space-8);
-  border-radius: var(--radius-card);
   background:
     radial-gradient(ellipse at 100% 120%, #66549666, transparent 67%),
     linear-gradient(115deg, #26222f, #1b1a20 65%);
@@ -177,7 +170,6 @@ textarea:focus {
   color: #b4afbe;
 }
 .tag {
-  border-radius: var(--radius-small);
   color: #c6bfd5;
   border-color: #5d536d;
   font-size: var(--font-caption);
@@ -203,7 +195,6 @@ textarea:focus {
   display: grid;
   grid-template-columns: 1fr;
   gap: 0;
-  border-radius: var(--radius-card);
   background: #19191d;
   padding: var(--space-2) var(--space-6);
 }
@@ -244,7 +235,6 @@ textarea:focus {
 .panel {
   background: #19191d;
   border: 0;
-  border-radius: var(--radius-card);
   box-shadow: inset 0 1px 0 #ffffff0c;
 }
 .main-analysis {
@@ -284,14 +274,10 @@ textarea:focus {
   border-color: #302d37;
 }
 .segmented {
-  border: 0;
   background: #101013;
-  border-radius: var(--radius-pill);
-  padding: var(--space-1);
   gap: var(--space-1);
 }
 .segmented button {
-  border-radius: var(--radius-pill);
   padding: var(--space-2) var(--space-2);
   color: #aaa3b6;
 }
@@ -332,7 +318,6 @@ textarea:focus {
   font-size: var(--font-caption);
   margin-bottom: var(--space-2);
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-small);
   color: #c4b7ed;
   background: #302a3e;
 }
@@ -346,9 +331,6 @@ textarea:focus {
 .holdings-section {
   padding: var(--space-6);
   margin: var(--space-6) 0;
-}
-.table-scroll {
-  border-radius: var(--radius-control);
 }
 th {
   color: #a9a3b1;
@@ -382,7 +364,6 @@ td {
 }
 .chips button,
 .chips > span {
-  border-radius: var(--radius-pill);
   padding: var(--space-2) var(--space-3);
 }
 .chips button.selected {
@@ -399,7 +380,6 @@ td {
 .bottom-metrics .metric {
   background: #19191d;
   border: 0;
-  border-radius: var(--radius-card);
   padding: var(--space-6);
 }
 .metric strong {
@@ -416,7 +396,6 @@ td {
 .fire-metrics > div:first-child {
   padding: var(--space-6);
   border: 0;
-  border-radius: var(--radius-card);
   background: #19191d;
 }
 .fire-metrics > div:first-child {
@@ -437,18 +416,15 @@ td {
 input,
 select,
 textarea {
-  border-radius: var(--radius-control);
   background: #111114;
   border-color: #3d3745;
 }
 .notice {
-  border-radius: var(--radius-control);
   background: #272331;
   border-color: #463c56;
   color: #bfb3d6;
 }
 .modal {
-  border-radius: var(--radius-card);
   background: #1c1a21;
   border-color: #3d3549;
 }
@@ -456,7 +432,6 @@ textarea {
   background: #1c1a21;
 }
 .dropzone {
-  border-radius: var(--radius-card);
   background: #272330;
   border-color: #635575;
 }
@@ -511,7 +486,6 @@ footer {
   .sidebar {
     width: 76px;
     padding: var(--space-6) var(--space-2);
-    border-radius: var(--radius-card);
   }
   .brand {
     padding: 0;
@@ -574,7 +548,6 @@ footer {
     padding: var(--space-2) var(--space-1);
     min-height: 42px;
     flex: 1;
-    border-radius: var(--radius-control);
   }
   .nav svg {
     display: none;
@@ -640,7 +613,6 @@ footer {
   .holdings-section,
   .panel {
     padding: var(--space-6) var(--space-4);
-    border-radius: var(--radius-card);
   }
   .main-chart {
     min-height: 260px;
@@ -779,8 +751,7 @@ th,
 .sidebar {
   inset: var(--space-4) auto var(--space-4) var(--space-4);
   width: var(--sidebar-width);
-  padding: var(--space-6) var(--space-3);
-  border-radius: var(--radius-card);
+  padding: var(--space-6) var(--sidebar-inset);
 }
 .sidebar nav {
   margin-top: var(--space-8);
@@ -789,7 +760,6 @@ th,
 .nav {
   min-height: var(--control-height);
   padding: var(--space-3);
-  border-radius: var(--radius-control);
 }
 main {
   margin-left: calc(var(--sidebar-width) + var(--space-4));
@@ -848,7 +818,6 @@ main {
 .fire-metrics > div,
 .fire-metrics > div:first-child {
   padding: var(--card-padding);
-  border-radius: var(--radius-card);
 }
 .panel + .panel {
   margin-top: 0;
@@ -878,7 +847,6 @@ main {
 .insight,
 .analysis-side > section:last-child .insight + .insight {
   padding: var(--card-padding);
-  border-radius: var(--radius-card);
 }
 .analysis-side > section:last-child {
   padding: 0;
@@ -936,7 +904,6 @@ button.primary {
   padding: var(--space-2) var(--space-4);
 }
 .segmented {
-  padding: var(--space-1);
   gap: var(--space-1);
 }
 .segmented button,
@@ -950,7 +917,6 @@ select {
 }
 .modal {
   padding: var(--card-padding);
-  border-radius: var(--radius-card);
 }
 .modal-heading {
   margin-bottom: var(--space-4);
@@ -1053,7 +1019,6 @@ footer {
   min-width: 0;
   padding: var(--card-padding);
   border: 0;
-  border-radius: var(--radius-card);
 }
 .two-columns .section-heading p {
   max-width: none;
@@ -1069,9 +1034,6 @@ footer {
     white-space: nowrap;
     display: block;
   }
-  .import-methods {
-    border-radius: var(--radius-control);
-  }
 }
 .panel > p + .section-heading {
   margin-top: var(--space-6);
@@ -1081,7 +1043,52 @@ footer {
   width: 36px;
   height: 36px;
   flex: 0 0 36px;
-  border-radius: var(--radius-control);
   outline: 1px solid oklch(1 0 0 / 0.1);
   outline-offset: -1px;
+}
+
+/* One outline per field. WebKit's native pop-up button can otherwise replace
+   both the radius and the minimum height with its platform defaults. */
+.app select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: var(--space-8);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right var(--space-4) center, right var(--space-3) center;
+  background-size: var(--space-1) var(--space-1);
+  background-repeat: no-repeat;
+}
+.app .search {
+  min-height: var(--control-height);
+}
+.app .search input {
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.app .search:focus-within {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 2px;
+}
+.app :is(.page-heading, .bp-actions, .journal-toolbar .row-actions) button {
+  padding-block: var(--space-1);
+}
+@media (max-width: 600px) {
+  .toolbar .search {
+    width: 100%;
+  }
+  .toolbar .search input {
+    flex: 1;
+  }
+}
+@media (forced-colors: active) {
+  .app select {
+    appearance: auto;
+    background-image: none;
+    padding-right: var(--space-3);
+  }
 }

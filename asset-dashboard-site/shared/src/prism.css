@@ -415,6 +415,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  corner-shape: inherit;
   pointer-events: none;
   z-index: 2;
   transition: opacity 140ms ease-out;
@@ -429,6 +430,7 @@
 }
 .app .gs-host.wv-cover > .gs-header {
   border-radius: inherit;
+  corner-shape: inherit;
 }
 .app [data-light-active]:not(.gs-host)::before,
 .app .gs-host.wv-cover[data-light-active] > .gs-header::before {
@@ -453,7 +455,6 @@ button.data-hint-trigger {
   padding: 0;
   margin: 0;
   border: 0;
-  border-radius: var(--radius-small);
   background: transparent;
   color: inherit;
   text-align: inherit;
@@ -482,6 +483,7 @@ button.allocation-hint {
   display: block;
   height: 100%;
   border-radius: inherit;
+  corner-shape: inherit;
 }
 .allocation-hint:hover .track > span,
 .allocation-hint:focus-visible .track > span {
@@ -494,7 +496,6 @@ button.allocation-hint {
 button.orbit-hint {
   width: fit-content;
   margin: 0 auto var(--space-4);
-  border-radius: var(--radius-pill);
 }
 .orbit-hint .allocation-orbit {
   margin: 0;
@@ -502,7 +503,6 @@ button.orbit-hint {
 button.dial-hint {
   width: min(100%, 260px);
   margin: 0 auto;
-  border-radius: var(--radius-control);
 }
 .dial-hint:hover .dial-track,
 .dial-hint:focus-visible .dial-track {
@@ -529,7 +529,6 @@ button.weight-hint {
   overflow-y: auto;
   padding: var(--space-4);
   border: 1px solid #c0d8df33;
-  border-radius: var(--radius-control);
   background: #151c20f7;
   box-shadow:
     0 12px 36px #0006,

@@ -395,20 +395,20 @@ export function GlassSettings({ close, inactive }: { close?: () => void; inactiv
 }
 
 // Liqui supplies an independent fallback if the shared renderer is unavailable.
-export function GlassLens({ capsule = false }: { capsule?: boolean }) {
+export function GlassLens({ grouped = false }: { grouped?: boolean }) {
   return (
     <LiquiGlass
       aria-hidden="true"
       className="glass-lens"
       finish="prism"
-      radius={capsule ? 24 : 20}
-      corner="round"
-      bezel={capsule ? 9 : 15}
-      refraction={capsule ? 40 : 54}
+      radius={grouped ? 10 : 24}
+      corner="squircle"
+      bezel={grouped ? 9 : 15}
+      refraction={grouped ? 40 : 54}
       dispersion={0}
       frost={0.14}
       tintFloor={0.52}
-      blur={capsule ? 2 : 3}
+      blur={grouped ? 2 : 3}
       specular={0.68}
       brightness={1.04}
     />

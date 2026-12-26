@@ -2,9 +2,14 @@
 // No DOM capture, readback or texture made from the user's data.
 // Clamp by physical space only. The same user bevel is applied to every
 // surface in the shader, without measuring it again on slider input.
-export function lensGeometry(width: number, height: number, radius: number) {
+const fallbackExtent = (1 - Math.SQRT1_2) / (1 - 2 ** -0.4);
+export function lensGeometry(width: number, height: number, radius: number, nativeCurve = false) {
   const side = Math.min(width, height);
-  return { radius: Math.min(radius, side / 2), depth: side * 0.47 };
+  // CSS superellipse(2) already supplies a scaled fourth-power corner.
+  // For a circular CSS fallback, smooth the optical edge more gently (p=2.5).
+  // Preserve its cut at 45 degrees, where the inset is r * (1 - 2^(-1/p)).
+  const extent = nativeCurve ? radius : radius * fallbackExtent;
+  return { radius: Math.min(extent, side / 2), depth: side * 0.47, nativeCurve };
 }
 
 // Inverse of the fixed layer's CSS transform, about its center. The canvas
@@ -164,7 +169,7 @@ precision highp float;
 uniform sampler2D light;
 uniform mat3 uvMap;
 uniform vec4 rect;
-uniform vec3 lens;
+uniform vec4 lens;
 uniform vec2 tone;
 uniform vec4 optics;
 uniform vec4 shape;
@@ -213,7 +218,16 @@ void main(){
   float radius=lens.x,depth=min(shape.y,lens.y);
   vec2 q=abs(local)-rect.zw*.5+radius;
   vec2 arc=max(q,0.);
-  float d=radius-length(arc)-min(max(q.x,q.y),0.);
+  // Evaluate the Lp boundary only in the four corner patches. The gradient
+  // corrects the distance along the diagonal so the specular line stays thin.
+  float d=radius-max(q.x,q.y);
+  if(min(q.x,q.y)>0.){
+    vec2 power=lens.w>0. ? arc*arc*arc : arc*sqrt(arc);
+    float sum=dot(arc,power);
+    float extent=lens.w>0. ? sqrt(sqrt(sum)) : pow(sum,.4);
+    float slope=length(power)*extent/max(sum,.000001);
+    d=(radius-extent)/mix(1.,max(.8,slope),smoothstep(.45,1.,extent/radius));
+  }
   // Convert one raster sample to CSS pixels before any divergent branches.
   float pixel=length(vec2(dFdx(d),dFdy(d)));
   if(d<0.) discard;
@@ -225,6 +239,11 @@ void main(){
     return;
   }
   vec2 field=max(q+max(d-radius+2.,d*.78),0.);
+  if(min(field.x,field.y)>0.){
+    vec2 gradient=lens.w>0. ? field*field*field : field*sqrt(field);
+    // Blend back to the wider bevel field away from the specular lip.
+    field=mix(normalize(gradient),normalize(field),smoothstep(0.,depth,d));
+  }
   vec2 n=sign(local)*normalize(field+vec2(.00001));
   float rim=1.-d/depth;
   // Snell's law for a rounded edge with sin(incidence) = rim^2.
@@ -406,7 +425,7 @@ function renderer(gl: WebGL2RenderingContext) {
     },
     draw(s: Surface, top: number) {
       gl.uniform4f(rect, s.x, s.y - top, s.width, s.height);
-      gl.uniform3f(lens, s.radius, s.depth, s.control ? 1 : 0);
+      gl.uniform4f(lens, s.radius, s.depth, s.control ? 1 : 0, s.nativeCurve ? 1 : 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
   };
@@ -418,6 +437,7 @@ type Surface = {
   width: number;
   height: number;
   radius: number;
+  nativeCurve: boolean;
   depth: number;
   control: boolean;
 };
@@ -425,7 +445,7 @@ type Surface = {
 const panels =
   '.sidebar, .wealth, .gs-host.wv-cover, .panel, .chart-section, .allocation-instrument, .holdings-section, .records-table, .metric, .insight, .fire-metrics > div, .bp-card';
 const controls =
-  '.nav.active, button.primary, .wv-actions > button, .segmented, .wv-choices, .segmented button.selected, .wv-choices button[aria-pressed="true"], .toolbar button, .bp-actions button, .button, .search';
+  '.nav.active, button.primary, .wv-actions > button, .segmented, .wv-choices, .segmented button.selected, .wv-choices button[aria-pressed="true"], .toolbar button:not(.segmented *, .wv-choices *), .bp-actions button, .button, .search';
 const selector = panels + ', ' + controls;
 
 function createRenderer(canvas: HTMLCanvasElement) {
@@ -732,7 +752,13 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
       )
         continue;
       const control = el.matches(controls);
-      const geo = lensGeometry(box.width, box.height, parseFloat(css.borderTopLeftRadius) || 0);
+      const corner = css.getPropertyValue('corner-top-left-shape');
+      const geo = lensGeometry(
+        box.width,
+        box.height,
+        parseFloat(css.borderTopLeftRadius) || 0,
+        corner === 'squircle' || corner === 'superellipse(2)',
+      );
       const surface = {
         x: box.left,
         y: box.top + (pinned ? 0 : scroll),

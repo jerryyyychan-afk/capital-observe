@@ -26,9 +26,25 @@ test('optical rims leave the center clear and clamp pill radii', () => {
     assert.ok(depth > 0 && depth < Math.min(w, h) / 2);
     assert.equal(radius, Math.min(w, h) / 2);
   }
-  assert.equal(lensGeometry(208, 860, 20).radius, 20);
+  assert.equal(lensGeometry(208, 860, 44.16, true).radius, 44.16);
   assert.ok(lensGeometry(1200, 700, 20).depth >= glassMax('bevel'));
 });
+test('continuous rims respect CSS scale, concentric insets and the physical half-side', () => {
+  for (const native of [true, false]) {
+    const scale = native ? 1.84 : 1;
+    const inset = native ? 1.75 : 1;
+    const cut = 1 - 2 ** (-1 / (native ? 4 : 2.5));
+    const outer = lensGeometry(180, 40, 10 * scale, native);
+    const inner = lensGeometry(60, 32, 10 * scale - 4 * inset, native);
+    assert.equal(outer.nativeCurve, native);
+    assert.ok(Math.abs(outer.radius * cut - 10 * (1 - Math.SQRT1_2)) < 0.01);
+    const gap = Math.SQRT2 * (4 + (inner.radius - outer.radius) * cut);
+    assert.ok(Math.abs(gap - 4) < 0.1);
+    assert.equal(lensGeometry(26, 44, 24 * scale, native).radius, 13);
+    assert.equal(lensGeometry(100, 100, 0, native).radius, 0);
+  }
+});
+
 test('rim samples stay aligned with the rotated and skewed background in either orientation', () => {
   for (const degrees of [11, 26]) {
     const layer = { left: -30, top: 109, width: 1520, height: 1028 };

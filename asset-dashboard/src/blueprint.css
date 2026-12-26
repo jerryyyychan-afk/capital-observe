@@ -131,7 +131,6 @@
   white-space: normal;
   background: linear-gradient(140deg, color-mix(in srgb, var(--tone) 8%, #10171e), #0d1319);
   border: 1px solid #ffffff18;
-  border-radius: var(--radius-card);
   padding: var(--card-padding);
   color: var(--text);
   font-size: var(--font-body);
@@ -230,7 +229,6 @@
   max-width: min(320px, 68vw);
   background: #111c25f7;
   border: 1px solid #ffffff28;
-  border-radius: var(--radius-control);
   padding: var(--space-3);
   white-space: normal;
   overflow-wrap: anywhere;
