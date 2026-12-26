@@ -618,3 +618,72 @@
     background: #111820;
   }
 }
+
+/* A single transparent edge layer between the fixed texture and the UI. */
+.glass-optics {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  visibility: hidden;
+  pointer-events: none;
+}
+.app[data-optics='on'] .glass-optics {
+  visibility: visible;
+}
+.app[data-optics] .glass-lens {
+  display: none;
+}
+.app[data-optics] {
+  --glass-blur: saturate(112%);
+  --glass-fill: linear-gradient(148deg, #ffffff08, transparent 48%), #080f18a8;
+  --glass-selected:
+    linear-gradient(148deg, #ffffff23, transparent 48%, #ffffff0d),
+    color-mix(in srgb, var(--theme-accent) 20%, #122539b0);
+  --glass-edge:
+    inset 0 1px 0 #ffffff28, inset 1px 0 0 #ffffff0f, inset -1px -1px 0 #bed7ff11, 0 8px 20px #0002;
+}
+.app[data-optics] .gs-host.wv-cover[open],
+.app[data-optics] .wealth {
+  background: linear-gradient(105deg, #07152139, #080e1b30 75%, #050c1533);
+  border-color: #c6e6ff3b;
+  box-shadow:
+    var(--glass-edge),
+    inset 0 -1px 1px #b4ddf61a;
+}
+.app[data-optics] .sidebar {
+  background-color:#050d1670;
+}
+.app[data-optics] :is(.chart-section, .allocation-instrument) {
+  background-color:#070f18bc;
+}
+.app[data-optics] :is(.segmented, .wv-choices) {
+  background-color: #08121c61;
+  box-shadow:
+    var(--glass-edge),
+    inset 0 0 0 1px #cde3ff12;
+}
+.app[data-optics]
+  :is(
+    .nav.active,
+    button.primary,
+    .segmented button.selected,
+    .wv-choices button[aria-pressed='true']
+  ) {
+  box-shadow:
+    inset 0 1px 0 #ffffff80,
+    inset 1px 0 1px #ffffff22,
+    inset -1px -1px 1px var(--theme-edge),
+    inset 0 -3px 9px #ffffff10,
+    0 3px 10px #0004;
+}
+.app[data-optics] :is(.modal, .toast, .wv-sheet, .wv-full, .gs-tools, .wv-enter) {
+  --glass-blur: blur(12px) saturate(124%);
+}
+@media (max-width: 600px) {
+  .app[data-optics] .sidebar {
+    background-color:#080f1ad9;
+    --glass-blur: blur(16px);
+  }
+}

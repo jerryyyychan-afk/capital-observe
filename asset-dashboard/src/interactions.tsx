@@ -1,9 +1,15 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LiquiGlass } from '@liqui-design/glass';
+import { mountOptics } from './glassOptics';
 
-// Keep displacement behind the content. Only the persistent, bounded surfaces
-// need a lens map. Lists and charts share the lighter CSS material.
+export function GlassBackground() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => mountOptics(canvas.current!), []);
+  return <canvas className="glass-optics" aria-hidden="true" ref={canvas} />;
+}
+
+// Liqui supplies an independent fallback if the shared renderer is unavailable.
 export function GlassLens({ capsule = false }: { capsule?: boolean }) {
   return (
     <LiquiGlass

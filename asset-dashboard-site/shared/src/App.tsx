@@ -10,7 +10,7 @@ import { ActiveAccount } from './ActiveAccount';
 import { livingReserve } from './capital-v2';
 import { recognizeScreenshot } from './browser-ocr';
 import { assessDraft } from './draft-validation';
-import { DataHint, GlassLens, useCardLight, type DetailRow } from './interactions';
+import { DataHint, GlassBackground, GlassLens, useCardLight, type DetailRow } from './interactions';
 import React, { useState, useEffect, useRef, useId } from 'react';
 import {
   AreaChart,
@@ -243,6 +243,7 @@ function Dashboard() {
   };
   return (
     <div className="app dark" data-theme={pageThemes[page]} {...cardLight}>
+      <GlassBackground />
       <aside className="sidebar" inert={modal !== null}>
         <GlassLens />
         <a
