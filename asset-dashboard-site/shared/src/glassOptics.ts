@@ -100,7 +100,9 @@ void main(){
   rgb+=.45*rgb*(1.-rgb)*rim;
   rgb+=spec*mix(vec3(.94,.98,1.),rgb,.25);
   float weight=smoothstep(0.,.58,rim)*smoothstep(0.,.85,d);
-  result=vec4(min(rgb,vec3(1.)),weight);
+  // Match the transparent canvas at the strip's inner edge, even on WebKit
+  // compositors that sample the drawing buffer before converting its alpha.
+  result=vec4(clamp(rgb,0.,1.)*weight,weight);
 }`;
 
 function renderer(gl: WebGL2RenderingContext) {
@@ -135,6 +137,10 @@ function renderer(gl: WebGL2RenderingContext) {
     return;
   }
   gl.useProgram(program);
+  // Premultiplied source-over keeps nested control rims from erasing the panel.
+  gl.clearColor(0, 0, 0, 0);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -245,7 +251,7 @@ export function mountOptics(canvas: HTMLCanvasElement) {
     if (less.matches || stopped) return;
     const gl = canvas.getContext('webgl2', {
       alpha: true,
-      premultipliedAlpha: false,
+      premultipliedAlpha: true,
       antialias: false,
       depth: false,
       stencil: false,
