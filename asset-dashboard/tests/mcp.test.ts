@@ -258,14 +258,14 @@ test('active USD balance reads same-date supplemental cents without changing CNY
 });
 test('page source copy comes from real React components and hides notes by default', () => {
   const r = call('read_v2_page', { page: 'freedom' }).structuredContent;
-  assert.equal(r.productVersion, 'v1');
+  assert.equal(r.productVersion, 'v3');
   assert.ok(r.data.presentation.components.Fire);
   assert.match(JSON.stringify(r.data.presentation.components.LivingReserve), /静态生活储备/);
   assert.doesNotMatch(JSON.stringify(r.data.presentation), /模拟器|自由驾驶舱/);
   const active = call('read_v2_page', { page: 'active' }).structuredContent;
   assert.match(JSON.stringify(active.data.presentation.components.ActiveAccount), /账户价值历史/);
   const product = call('read_capital_product', {}).structuredContent.data;
-  assert.deepEqual(product.catalog.versions, ['v1','v3']);
+  assert.deepEqual(product.catalog.versions, ['v3']);
   assert.deepEqual(product.catalog.browserOnly, ['capital-v2-active']);
   for (const page of ['overview', 'records', 'allocation', 'active', 'freedom']) {
     const data = call('read_v2_page', { page });

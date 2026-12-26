@@ -333,7 +333,7 @@
   position: relative;
   isolation: isolate;
   background: transparent;
-  --glass-blur: blur(var(--glass-radius, 7px)) saturate(120%);
+  --glass-blur: blur(var(--glass-radius, 6px)) saturate(120%);
   --glass-sheen: linear-gradient(145deg, #ffffff0b, transparent 46%, #e0f3ff04);
   --glass-fill: var(--glass-sheen), #07121d87;
   --glass-float: var(--glass-sheen), #07121dc4;
@@ -759,13 +759,12 @@
    when WebGL is unavailable, changing only the blur radius. */
 .app[data-optics] {
   --glass-blur: none;
-  /* Zero-blur inset strokes preserve the specular line at display
-     resolution even when the WebGL backdrop is downsampled. */
+  /* Let the optical pass shape the highlight. A strong uniform CSS rim
+     would flatten the difference between lit and unlit edges. */
+  --glass-line: #d3ecff11;
   --glass-lip:
-    inset 0 1px 0 rgb(247 253 255 / calc(0.04 + 0.23 * var(--glass-light))),
-    inset 1px 0 0 rgb(224 247 255 / calc(0.03 + 0.13 * var(--glass-light))),
-    inset 0 -1px 0 rgb(218 240 255 / calc(0.03 + 0.09 * var(--glass-light))),
-    inset -1px 0 0 rgb(214 238 255 / calc(0.02 + 0.05 * var(--glass-light)));
+    inset 0 1px 0 rgb(247 253 255 / calc(0.015 + 0.06 * var(--glass-light))),
+    inset 1px 0 0 rgb(224 247 255 / calc(0.01 + 0.03 * var(--glass-light)));
   --glass-edge: var(--glass-lip), 0 8px 20px #0002;
 }
 .app[data-optics] :is(.segmented, .wv-choices) {
@@ -778,6 +777,7 @@
     .segmented button.selected,
     .wv-choices button[aria-pressed='true']
   ) {
+  border-color: color-mix(in srgb, var(--theme-edge) 40%, transparent);
   box-shadow:
     var(--glass-lip),
     0 3px 10px #0004;
@@ -981,7 +981,7 @@
 .app[data-optics] {
   --glass-wash: color-mix(
     in srgb,
-    var(--theme-accent) calc(var(--glass-tint, 15%) * 0.28),
+    var(--theme-accent) calc(var(--glass-tint, 30%) * 0.28),
     transparent
   );
   --glass-sheen:

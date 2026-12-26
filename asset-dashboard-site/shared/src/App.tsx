@@ -33,7 +33,6 @@ import {
 import {
   TrendingUp,
   ArrowUpRight,
-  ArrowDownRight,
   Plus,
   LayoutDashboard,
   ChartNoAxesCombined,
@@ -147,25 +146,20 @@ const pageThemes: Record<string, string> = {
   设置与数据: 'settings',
 };
 function Dashboard() {
-  const [v3, setV3] = useState(false),
-    [hidden, hide] = useState(false);
+  const [hidden, hide] = useState(false);
   useEffect(() => {
-    const readVersion = () => {
-      const params = new URLSearchParams(location.search);
-      setV3(params.get('version') === 'v3');
-      setTuning(params.get('glass') === '1');
+    const readOptions = () => {
+      const url = new URL(location.href);
+      if (url.searchParams.has('version')) {
+        url.searchParams.delete('version');
+        history.replaceState(history.state, '', url);
+      }
+      setTuning(url.searchParams.get('glass') === '1');
     };
-    readVersion();
-    window.addEventListener('popstate', readVersion);
-    return () => window.removeEventListener('popstate', readVersion);
+    readOptions();
+    window.addEventListener('popstate', readOptions);
+    return () => window.removeEventListener('popstate', readOptions);
   }, []);
-  function version(next: boolean) {
-    const url = new URL(location.href);
-    if (next) url.searchParams.set('version', 'v3');
-    else url.searchParams.delete('version');
-    history.replaceState(history.state, '', url);
-    setV3(next);
-  }
   const [tuning, setTuning] = useState(false);
   const glassButton = useRef<HTMLButtonElement>(null);
   function toggleGlass(open: boolean) {
@@ -247,16 +241,6 @@ function Dashboard() {
       setBusy(false);
     }
   };
-  const versions = (
-    <div className="wv-choices" role="group" aria-label="界面版本">
-      <button aria-pressed={!v3} onClick={() => version(false)}>
-        V1
-      </button>
-      <button aria-pressed={v3} title="财富具象化" onClick={() => version(true)}>
-        V3 测试
-      </button>
-    </div>
-  );
   const latest = state?.snapshots.at(-1);
   const prev = state?.snapshots.at(-2);
   const openImport = () => {
@@ -338,7 +322,6 @@ function Dashboard() {
             </button>
           ))}
         </nav>
-        {v3 && page === '总览' && <div className="wv-side-version">{versions}</div>}
         <div className="terminal-status">
           <span className="status-dot" /> {hosted ? '私有工作区' : '本地工作区'}{' '}
           <span className="currency-tag">CNY</span>
@@ -359,19 +342,9 @@ function Dashboard() {
                 </p>
               </div>
               <div className="wv-actions">
-                {v3 && page === '总览' ? (
-                  <div className="wv-heading-version">{versions}</div>
-                ) : (
-                  versions
-                )}
-                {(v3 || hidden || state?.blueprints || page === '资本蓝图') && (
-                  <button
-                    aria-label={hidden ? '显示金额' : '隐藏金额'}
-                    onClick={() => hide(!hidden)}
-                  >
-                    {hidden ? <Eye size={17} /> : <EyeOff size={17} />}
-                  </button>
-                )}
+                <button aria-label={hidden ? '显示金额' : '隐藏金额'} onClick={() => hide(!hidden)}>
+                  {hidden ? <Eye size={17} /> : <EyeOff size={17} />}
+                </button>
                 {!hidden && page !== '配置执行' && (
                   <button className="primary" onClick={openImport}>
                     <Plus size={17} />
@@ -392,7 +365,7 @@ function Dashboard() {
             <>
               {page === '总览' &&
                 (latest ? (
-                  <Overview v3={v3} state={state} latest={latest} prev={prev} />
+                  <Overview state={state} latest={latest} prev={prev} />
                 ) : (
                   <Empty onImport={openImport} />
                 ))}
@@ -430,17 +403,11 @@ function Dashboard() {
                   }
                 />
               )}
-              {page === 'FIRE 进度' && <Fire v3={v3} state={state} action={action} busy={busy} />}
+              {page === 'FIRE 进度' && <Fire state={state} action={action} busy={busy} />}
               {page === '设置与数据' && (
                 <>
                   {!tuning && <GlassSettings />}
-                  <DataSettings
-                    v3={v3}
-                    state={state}
-                    action={action}
-                    busy={busy}
-                    notify={setToast}
-                  />
+                  <DataSettings state={state} action={action} busy={busy} notify={setToast} />
                 </>
               )}
             </>
@@ -546,17 +513,7 @@ function TrendFrame({ count, children }: { count: number; children: React.ReactE
     </div>
   );
 }
-function Overview({
-  state,
-  latest,
-  prev,
-  v3,
-}: {
-  v3: boolean;
-  state: State;
-  latest: Snapshot;
-  prev?: Snapshot;
-}) {
+function Overview({ state, latest, prev }: { state: State; latest: Snapshot; prev?: Snapshot }) {
   const [range, setRange] = useState('ALL'),
     [allHoldings, setAllHoldings] = useState(false),
     [budget, setBudget] = useState(false),
@@ -598,21 +555,6 @@ function Overview({
   };
   const month = period(latest.date.slice(0, 7) + '-01'),
     year = period(Number(latest.date.slice(0, 4)) - 1 + '-12-31');
-  const comparison = (
-    <div className="wealth-meta">
-      {delta != null ? (
-        <>
-          <span className={delta >= 0 ? 'positive' : 'negative'}>
-            {delta >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />} {signed(delta)}{' '}
-            <b>({total(prev!) ? pct(delta / total(prev!)) : '—'})</b>
-          </span>
-          <span title={prev!.date}>较{v3 ? '上期' : ' ' + prev!.date}</span>
-        </>
-      ) : (
-        <span>首期记录，等待下一次更新</span>
-      )}
-    </div>
-  );
   const orbit = (
     <DataHint
       className="orbit-hint"
@@ -675,25 +617,9 @@ function Overview({
     </section>
   );
   return (
-    <div className={v3 ? 'overview wv-overview' : 'overview'}>
-      <section className={v3 ? 'summary wv-summary' : 'summary'}>
-        {v3 ? (
-          <GameShelf state={state} amount={t} delta={delta} />
-        ) : (
-          <div className="wealth">
-            <GlassLens />
-            <div className="label">
-              总资产 <span className="tag">CNY</span>
-            </div>
-            <div className="wealth-number">
-              <span>¥</span>
-              {yuan(t).split('.')[0]}
-              <small>.{yuan(t).split('.')[1]}</small>
-            </div>
-            {comparison}
-          </div>
-        )}
-        {!v3 && stats}
+    <div className="overview wv-overview">
+      <section className="summary wv-summary">
+        <GameShelf state={state} amount={t} delta={delta} />
       </section>
       <div className="analysis-grid">
         <section className="chart-section main-analysis">
@@ -720,23 +646,19 @@ function Overview({
             <AreaChart data={data} margin={{ top: 15, right: 20, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="wealth-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={v3 ? '#84eebb' : '#9cf5db'} stopOpacity={0.22} />
-                  <stop
-                    offset="70%"
-                    stopColor={v3 ? '#37bca5' : '#62b7df'}
-                    stopOpacity={v3 ? 0.095 : 0.04}
-                  />
+                  <stop offset="0%" stopColor="#84eebb" stopOpacity={0.22} />
+                  <stop offset="70%" stopColor="#37bca5" stopOpacity={0.095} />
                   <stop offset="100%" stopColor="#62b7df" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="wealth-stroke" x1="0" y1="1" x2="1" y2="0">
-                  <stop offset="0%" stopColor={v3 ? '#72eceb' : '#86a5ff'} />
-                  <stop offset="48%" stopColor={v3 ? '#92efd9' : '#79d9ec'} />
-                  <stop offset="100%" stopColor={v3 ? '#c3ffc9' : '#d5f6a1'} />
+                  <stop offset="0%" stopColor="#72eceb" />
+                  <stop offset="48%" stopColor="#92efd9" />
+                  <stop offset="100%" stopColor="#c3ffc9" />
                 </linearGradient>
               </defs>
               <CartesianGrid vertical={false} stroke="#292b30" strokeDasharray="3 5" />
               <XAxis
-                hide={v3}
+                hide
                 dataKey="time"
                 type="number"
                 domain={['dataMin', 'dataMax']}
@@ -748,7 +670,7 @@ function Overview({
                 dy={10}
               />
               <YAxis
-                tickCount={v3 ? 7 : 5}
+                tickCount={7}
                 domain={['auto', 'auto']}
                 axisLine={false}
                 tickLine={false}
@@ -767,7 +689,7 @@ function Overview({
                 isAnimationActive={false}
                 type="linear"
                 dataKey="total"
-                stroke={v3 ? 'url(#wealth-stroke) #92efd9' : 'url(#wealth-stroke) #79d9ec'}
+                stroke="url(#wealth-stroke) #92efd9"
                 strokeWidth={2}
                 fill="url(#wealth-fill)"
                 dot={(props) => {
@@ -799,14 +721,7 @@ function Overview({
         </section>
         <div className="analysis-side">
           <section className="allocation-instrument">
-            <Section
-              title="配置与目标"
-              subtitle={
-                v3 || long
-                  ? undefined
-                  : `现金目标取 ${pct(policy.cash)} 与 ${wan(policy.cap)} 万元的较小值`
-              }
-            >
+            <Section title="配置与目标">
               <Toggle
                 budget={budget}
                 setBudget={(v) => {
@@ -826,50 +741,37 @@ function Overview({
                     预留超过来源余额，预算暂显示实际持有。请调整预留。
                   </div>
                 )}
-                {v3 ? (
-                  <div className="wv-split">
-                    {orbit}
-                    <div className="wv-key">
-                      {(Object.keys(groups) as Group[]).map((g) => (
-                        <div key={g}>
-                          <i style={{ background: groups[g].color }} />
-                          <span>
-                            {groups[g].name}
-                            {g !== 'CASH' && '收益'}
-                          </span>
-                          <span>{pct(a.sums[g] / Math.max(t, 1))}</span>
-                        </div>
-                      ))}
-                    </div>
+                <div className="wv-split">
+                  {orbit}
+                  <div className="wv-key">
+                    {(Object.keys(groups) as Group[]).map((g) => (
+                      <div key={g}>
+                        <i style={{ background: groups[g].color }} />
+                        <span>
+                          {groups[g].name}
+                          {g !== 'CASH' && '收益'}
+                        </span>
+                        <span>{pct(a.sums[g] / Math.max(t, 1))}</span>
+                      </div>
+                    ))}
                   </div>
-                ) : (
-                  orbit
-                )}
-                {v3 ? (
-                  <details className="wv-targets">
-                    <summary>目标与差额</summary>
-                    <p>
-                      现金目标取 {pct(policy.cash)} 与 {wan(policy.cap)} 万元的较小值
-                    </p>
-                    <AllocationBars state={state} snapshot={latest} budget={budget} />
-                  </details>
-                ) : (
+                </div>
+                <details className="wv-targets">
+                  <summary>目标与差额</summary>
+                  <p>
+                    现金目标取 {pct(policy.cash)} 与 {wan(policy.cap)} 万元的较小值
+                  </p>
                   <AllocationBars state={state} snapshot={latest} budget={budget} />
-                )}
+                </details>
                 <div className="quiet-note">现金上限释放的目标比例分配给进取资产。</div>
               </>
             )}
           </section>
-          {!v3 && observations}
         </div>
       </div>
 
-      {v3 && (
-        <>
-          {stats}
-          <div className="wv-notes">{observations}</div>
-        </>
-      )}
+      {stats}
+      <div className="wv-notes">{observations}</div>
       <section className="holdings-section">
         <Section
           title="资产明细"
@@ -1875,17 +1777,7 @@ export function LivingReserve({ state }: { state: State }) {
     </section>
   );
 }
-function Fire({
-  state,
-  action,
-  busy,
-  v3,
-}: {
-  v3: boolean;
-  state: State;
-  action: Action;
-  busy: boolean;
-}) {
+function Fire({ state, action, busy }: { state: State; action: Action; busy: boolean }) {
   const latest = state.snapshots.at(-1),
     [date, setDate] = useState(latest?.date ?? today()),
     [settings, setSettings] = useState<Settings>(settingsAt(state, date) ?? emptySettings());
@@ -2086,7 +1978,6 @@ function Fire({
   );
 }
 function DataSettings({
-  v3,
   state,
   action,
   busy,
@@ -2096,7 +1987,6 @@ function DataSettings({
   action: Action;
   busy: boolean;
   notify: (s: string) => void;
-  v3: boolean;
 }) {
   const hosted = React.useContext(Environment);
   const [date, setDate] = useState(today()),
@@ -2169,7 +2059,7 @@ function DataSettings({
           备份下载后建议另存一份到其他磁盘。同一磁盘上的备份不能防止设备损坏导致的数据丢失。
         </div>
       </section>
-      {v3 && <ShelfSettings notify={notify} />}
+      <ShelfSettings notify={notify} />
       <section className="panel">
         <Section
           title="配置目标版本"

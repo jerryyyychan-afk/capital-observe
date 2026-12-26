@@ -30,7 +30,7 @@
 
 ```ts
 {
- schemaVersion: '2.1.0', productVersion: 'v1', modelVersion: 'capital-v2/monthly-1',
+ schemaVersion: '2.1.0', productVersion: 'v3', modelVersion: 'capital-v2/monthly-1',
  dataDate: string | null, syncedAt: string | null, dataRevision: number | null,
  requestedAsOf: string | null, readOnly: true,
  units: { facts: 'CNY_fen unless named Yuan or explicitly marked USD', usdBalance: 'USD_cent (0.01 USD); supplemental, excluded from asset totals', simulation: 'CNY_yuan', rates: 'decimal_fraction', dates: 'YYYY-MM-DD', timeZone: 'Asia/Shanghai' },
@@ -45,7 +45,7 @@
 - 主动账户 `facts.usdBalance` 直接读取 `accountDate` 同日快照的 `supplemental.us_stocks_usd`，单位为美分（100 美分=1 美元），由 `usdBalanceCurrency=USD`、`usdBalanceUnit=USD_cent` 和 `usdBalanceDate` 标明。缺失返回 null，已填零保留为 0，不沿用其他日期金额；不计入资产合计，不推算美元现金/持仓拆分。`as_of` 查询和 `read_v2_page {page: active}` 同样支持，已有记录无需重录。
 - 主动账户 `observations` 为人民币余额。峰值和回撤包含资金进出及汇率影响，不是净收益或盘中回撤。交易手动里程碑、标普对比、观点卡在当前产品中尚未实现；只返回已记录峰值，不伪造本金倍数。
 - 停止入金声明仅存在 localStorage，接口明确返回不可获取。不会要求用户为读取已有指标补录数据；要模拟时只需给出本次假设。
-- FIRE 可支配本金复用 `investable` 并排除公积金；总金融资产单独展示。V1 年度支出覆盖依旧包含公积金。
+- FIRE 可支配本金复用 `investable` 并排除公积金；总金融资产单独展示。年度支出覆盖包含公积金。
 - MCP 独立试算调用 `simulate()`，按月复利、月末净资金，期满恢复正常投入，搜索 60 年。返回 0 月、每 6 月与情景结束月的路径点。
 - `exhausted` 标记首次资金缺口。原模型之后按零下限继续机械计算；接口将路径标为 `infeasible_funding_gap`，不能宣称该路径的到达年份可实现。首次达到也不代表持续安全退休。
 - `arrivalYears` 只列可行且在 60 年内达到的情景年份；`intervalClosed=false` 时不能将有限年份包装成完整预测区间。

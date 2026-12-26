@@ -13,8 +13,8 @@ export const pages = ['overview', 'records', 'allocation', 'active', 'freedom'] 
 export type Page = (typeof pages)[number];
 export const catalog = {
   product: '资本观察',
-  versions: ['v1','v3'],
-  defaultVersion: 'v1',
+  versions: ['v3'],
+  defaultVersion: 'v3',
   sharedCloudRecords: true,
   pages: {
     overview: '资产总览',

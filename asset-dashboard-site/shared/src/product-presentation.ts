@@ -1,7 +1,7 @@
 // Generated from actual frontend source; run scripts/generate-product-presentation.mjs.
 export const presentation = {
   "sourceHashes": {
-    "src/App.tsx": "f5ea7ff79cbf3c45f4a18917d093db7c4d80f3b1a4ca128e0b6052a61d317bf2",
+    "src/App.tsx": "ec45bea79af9b34387bdd53c5be4467457c9cb5e2833c8f716483c23d731e573",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
     "src/Vault.tsx": "d4f36e97c8863478b2c334d6796b153d46e29c120d98a8dcd3f4478356bac439",
     "src/Blueprint.tsx": "ba5531e91e0db86b0cfccbf8004107dff1f2a8b46808c59381656bcad24809de"
@@ -21,8 +21,6 @@ export const presentation = {
     },
     "Dashboard": {
       "text": [
-        "V1",
-        "V3 测试",
         "资本观察",
         "CNY",
         "录入资产",
@@ -30,16 +28,6 @@ export const presentation = {
         "正在读取资产数据…"
       ],
       "attributes": [
-        {
-          "name": "aria-label",
-          "source": "\"界面版本\"",
-          "dynamic": false
-        },
-        {
-          "name": "title",
-          "source": "\"财富具象化\"",
-          "dynamic": false
-        },
         {
           "name": "title",
           "source": "\"调节玻璃材质\"",
@@ -71,10 +59,6 @@ export const presentation = {
           "dynamic": false
         }
       ]
-    },
-    "version": {
-      "text": [],
-      "attributes": []
     },
     "toggleGlass": {
       "text": [],
@@ -108,14 +92,6 @@ export const presentation = {
     },
     "Overview": {
       "text": [
-        "(",
-        ")",
-        "较",
-        "首期记录，等待下一次更新",
-        "总资产",
-        "CNY",
-        "¥",
-        ".",
         "资产总额",
         "单位：万元",
         "不定期快照 · 连线不代表期间实际走势",
@@ -132,11 +108,6 @@ export const presentation = {
         "组合占比"
       ],
       "attributes": [
-        {
-          "name": "title",
-          "source": "{prev!.date}",
-          "dynamic": true
-        },
         {
           "name": "label",
           "source": "\"资产分布\"",
@@ -211,11 +182,6 @@ export const presentation = {
           "name": "title",
           "source": "\"配置与目标\"",
           "dynamic": false
-        },
-        {
-          "name": "subtitle",
-          "source": "{\n                v3 || long\n                  ? undefined\n                  : `现金目标取 ${pct(policy.cash)} 与 ${wan(policy.cap)} 万元的较小值`\n              }",
-          "dynamic": true
         },
         {
           "name": "title",

@@ -269,14 +269,14 @@
 }
 @media (max-width: 600px) {
   .page-heading:has(.wv-actions) {
-    align-items: start;
+    align-items: center;
+    gap: var(--space-2);
   }
   .wv-actions {
-    width: 100%;
-    gap: var(--space-1);
+    margin-left: auto;
+    gap: var(--space-2);
   }
   .wv-actions .primary {
-    margin-left: auto;
     padding-inline: var(--space-2);
   }
   .wv-choices {
@@ -931,20 +931,7 @@
   user-select: none;
 }
 
-.wv-side-version {
-  display: none;
-}
 @media (min-width: 1101px) {
-  .wv-side-version {
-    display: block;
-    margin-top: auto;
-  }
-  .wv-heading-version {
-    display: none;
-  }
-  .wv-side-version + .terminal-status {
-    margin-top: var(--space-3);
-  }
   .app[data-theme='overview']:has(.wv-overview) .page-heading {
     margin-bottom: 0;
   }
@@ -1030,7 +1017,11 @@
   width: 1.03em;
   height: 1.03em;
 }
+/* Compose the visible glyphs before shadowing. Individual reels must
+   clip the scrolling digits, but never the shadow of the whole balance. */
 .wv-cover .wv-total {
+  text-shadow: none;
+  filter: drop-shadow(0 2px 6px #000b);
   display: flex;
   align-items: baseline;
   line-height: 1;

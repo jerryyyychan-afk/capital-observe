@@ -24,21 +24,23 @@ export function backdropUV(
 }
 
 export const defaults = {
-  blur: 4,
+  blur: 6,
   refraction: 100,
-  light: 60,
+  light: 100,
   dispersion: 100,
-  thickness: 65,
-  bevel: 18,
-  sharpness: 90,
-  seam: 25,
-  reflection: 45,
-  motion: 20,
-  tint: 15,
+  thickness: 100,
+  bevel: 48,
+  sharpness: 100,
+  seam: 0,
+  reflection: 100,
+  motion: 100,
+  tint: 30,
 };
 export type Glass = typeof defaults;
-export const glassKey = 'capital.glass.v2';
-export const savedKey = glassKey + '.presets';
+// Start the new lighting model on its calibrated defaults once. Named
+// presets keep their original key so they survive this change.
+export const glassKey = 'capital.glass.v3';
+export const savedKey = 'capital.glass.v2.presets';
 export const tiltKey = glassKey + '.tilt';
 export const presets = [
   { name: '晶透', value: defaults },
@@ -231,7 +233,7 @@ void main(){
   float halfPixel=max(.001,pixel*.5);
   float outer=smoothstep(-halfPixel,halfPixel,d);
   float softness=1.-shape.z;
-  float width=.88+softness*.92;
+  float width=1.13+softness*.8;
   float line=1.-smoothstep(width-halfPixel,width+halfPixel+softness*1.5,d);
   if(body>0. && edge<1.) rgb=mix(frost(screen,blur),rgb,edge);
 
@@ -239,27 +241,30 @@ void main(){
   float inner=1.-smoothstep(.16,.52+halfPixel,abs(d-inset));
   rgb*=1.-shape.w*inner*(.46+.48*shape.x);
   if(line>0. && optics.z>0.){
-    float facing=dot(n,direction);
-    float key=max(facing,0.);
-    float fill=max(-facing,0.);
-    float corner=abs(n.x*n.y)*2.;
+    // A single softbox above the upper-left corner. Evaluate incidence
+    // against the bevel normal and distance along the reflecting edge.
+    // At full reflection, even a bright backdrop cannot light the reverse.
     vec2 uv=local/rect.zw;
-    float along=dot(uv,vec2(abs(n.y),abs(n.x)));
-    float falloff=smoothstep(-.43,.43,along+direction.x+.44);
-    float glint=.018+key*key*mix(1.94,.025,falloff)
-                    +fill*fill*mix(.025,1.22,falloff)+.86*corner;
+    vec2 source=direction*.68;
+    vec2 delta=source-uv;
+    vec2 tangent=vec2(-n.y,n.x);
+    float along=dot(delta,tangent);
+    float incidence=max(dot(n,direction),0.);
+    float spot=exp2(-15.*along*along);
+    float key=incidence*incidence*(.024+spot*2.1);
+    float glint=key*(1.+1.3*incidence*incidence);
     // Sample the incident light outside the rim, using the very same
     // fixed page texture. No content pixels or frame readbacks.
     vec2 incident=screen+n*(4.+shape.x*14.);
     vec3 env=sampleAt(incident,level+1.);
     if(ambient.y==0. && ambient.x>0.){
-      vec2 tangent=vec2(-n.y,n.x)*2.5;
+      tangent*=2.5;
       env=.5*env+.25*(sampleAt(incident+tangent,level)+sampleAt(incident-tangent,level));
     }
     float energy=dot(env,vec3(.24,.65,.11));
     vec3 hue=env/max(.08,max(env.r,max(env.g,env.b)));
     vec3 reflection=mix(vec3(.96,.99,1.),hue,ambient.x*smoothstep(.05,.32,energy)*.76);
-    float highlight=1.-exp2(-optics.z*(glint*2.12+ambient.x*energy*6.));
+    float highlight=1.-exp2(-optics.z*glint*(1.35+ambient.x*energy*1.1));
     rgb=mix(rgb,reflection,line*highlight);
   }
   float alpha=mix(edge,1.,body)*outer;
@@ -375,7 +380,7 @@ function renderer(gl: WebGL2RenderingContext) {
       );
     },
     lighting(settings: Glass, angle: number, fast: boolean) {
-      gl.uniform2f(direction, -Math.sin(0.455 + angle), -Math.cos(0.455 + angle));
+      gl.uniform2f(direction, -Math.sin(0.61 - angle), -Math.cos(0.61 - angle));
       gl.uniform2f(ambient, settings.reflection * 0.01, fast ? 1 : 0);
     },
     start(width: number, height: number, sampleOffset: number) {

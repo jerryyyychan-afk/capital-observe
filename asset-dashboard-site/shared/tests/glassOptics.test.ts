@@ -9,6 +9,8 @@ import {
   lightAngle,
   presets,
   glassMax,
+  glassKey,
+  savedKey,
 } from '../src/glassOptics.ts';
 
 test('optical rims leave the center clear and clamp pill radii', () => {
@@ -93,4 +95,23 @@ test('the light stays within fifteen degrees and motion zero fixes the direction
     assert.equal(Math.abs(lightAngle(input, 0)), 0);
   }
   assert.ok(lightAngle(0.5, 30) < lightAngle(0.5, 80));
+});
+
+test('confirmed V3 calibration is shared by fresh visits and reset, retaining named schemes', () => {
+  assert.deepEqual(defaults, {
+    blur: 6,
+    refraction: 100,
+    light: 100,
+    dispersion: 100,
+    thickness: 100,
+    bevel: 48,
+    sharpness: 100,
+    seam: 0,
+    reflection: 100,
+    motion: 100,
+    tint: 30,
+  });
+  assert.notEqual(glassKey, 'capital.glass.v2');
+  assert.equal(savedKey, 'capital.glass.v2.presets');
+  assert.deepEqual(presets[0].value, defaults);
 });
