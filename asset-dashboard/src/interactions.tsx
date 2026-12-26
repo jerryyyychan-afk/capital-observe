@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { GripVertical, X } from 'lucide-react';
 import { LiquiGlass } from '@liqui-design/glass';
 import { mountOptics, readGlass, glassKey, defaults, type Glass } from './glassOptics';
 
@@ -24,7 +25,49 @@ const glassFields = [
   ['dispersion', '边缘色散'],
 ] as const;
 
-export function GlassSettings() {
+export function GlassSettings({ close, inactive }: { close?: () => void; inactive?: boolean }) {
+  const panel = useRef<HTMLElement>(null);
+  const drag = useRef<{
+    id: number;
+    dx: number;
+    dy: number;
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  } | null>(null);
+  const floating = !!close;
+  useEffect(() => {
+    if (!close || inactive) return;
+    function escape(e: KeyboardEvent) {
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        !document.querySelector('dialog[open], .modal, .wv-full')
+      )
+        close?.();
+    }
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [close, inactive]);
+  useLayoutEffect(() => {
+    if (!floating) return;
+    const node = panel.current!;
+    const fit = () => {
+      node.style.removeProperty('left');
+      node.style.removeProperty('top');
+      drag.current = null;
+    };
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [floating]);
+  function move(e: React.PointerEvent) {
+    const start = drag.current;
+    if (!start || start.id !== e.pointerId) return;
+    const node = panel.current!;
+    node.style.left = Math.min(start.right, Math.max(start.left, e.clientX - start.dx)) + 'px';
+    node.style.top = Math.min(start.bottom, Math.max(start.top, e.clientY - start.dy)) + 'px';
+  }
   const [value, setValue] = useState(defaults);
   useEffect(() => setValue(readGlass()), []);
   function update(next: Glass) {
@@ -37,15 +80,52 @@ export function GlassSettings() {
     }
   }
   return (
-    <section className="panel glass-settings" aria-label="玻璃材质">
-      <div className="section-heading">
-        <div>
+    <section
+      ref={panel}
+      id={close ? 'glass-tuner' : undefined}
+      inert={inactive}
+      className={close ? 'glass-settings glass-tuner' : 'panel glass-settings'}
+      aria-label="玻璃材质"
+    >
+      <div className={close ? 'tuner-heading' : 'section-heading'}>
+        <div
+          className={close ? 'tuner-grip' : undefined}
+          onPointerDown={(e) => {
+            if (!close || !e.isPrimary || e.button !== 0) return;
+            e.preventDefault();
+            const box = panel.current!.getBoundingClientRect();
+            const nav = panel
+              .current!.parentElement!.querySelector('.sidebar')
+              ?.getBoundingClientRect();
+            const phone = window.matchMedia('(max-width:600px)').matches;
+            drag.current = {
+              id: e.pointerId,
+              dx: e.clientX - box.left,
+              dy: e.clientY - box.top,
+              left: 8 + (!phone && nav ? nav.right : 0),
+              top: 8 + (phone && nav ? nav.bottom : 0),
+              right: document.documentElement.clientWidth - box.width - 8,
+              bottom: window.innerHeight - box.height - 8,
+            };
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={close ? move : undefined}
+          onLostPointerCapture={() => {
+            drag.current = null;
+          }}
+        >
+          {close && <GripVertical aria-hidden="true" size={17} />}
           <h2>玻璃材质</h2>
-          <p>实时预览 · 仅保存在此设备</p>
+          {!close && <p>实时预览 · 仅保存在此设备</p>}
         </div>
-        <button type="button" onClick={() => update({ ...defaults })}>
+        <button className="glass-reset" type="button" onClick={() => update({ ...defaults })}>
           恢复默认
         </button>
+        {close && (
+          <button type="button" aria-label="关闭调节面板" onClick={close}>
+            <X size={17} />
+          </button>
+        )}
       </div>
       <div className="glass-fields">
         {glassFields.map(([key, name]) => {

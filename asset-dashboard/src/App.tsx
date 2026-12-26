@@ -40,6 +40,7 @@ import {
   Flame,
   Layers3,
   Settings2,
+  SlidersHorizontal,
   History,
   Upload,
   ChevronRight,
@@ -148,7 +149,11 @@ function Dashboard() {
   const [v3, setV3] = useState(false),
     [hidden, hide] = useState(false);
   useEffect(() => {
-    const readVersion = () => setV3(new URLSearchParams(location.search).get('version') === 'v3');
+    const readVersion = () => {
+      const params = new URLSearchParams(location.search);
+      setV3(params.get('version') === 'v3');
+      setTuning(params.get('glass') === '1');
+    };
     readVersion();
     window.addEventListener('popstate', readVersion);
     return () => window.removeEventListener('popstate', readVersion);
@@ -159,6 +164,16 @@ function Dashboard() {
     else url.searchParams.delete('version');
     history.replaceState(history.state, '', url);
     setV3(next);
+  }
+  const [tuning, setTuning] = useState(false);
+  const glassButton = useRef<HTMLButtonElement>(null);
+  function toggleGlass(open: boolean) {
+    const url = new URL(location.href);
+    if (open) url.searchParams.set('glass', '1');
+    else url.searchParams.delete('glass');
+    history.replaceState(history.state, '', url);
+    setTuning(open);
+    if (!open) glassButton.current?.focus({ preventScroll: true });
   }
   const cardLight = useCardLight();
   const hosted = React.useContext(Environment);
@@ -252,23 +267,37 @@ function Dashboard() {
       <GlassBackground />
       <aside className="sidebar" inert={modal !== null}>
         <GlassLens />
-        <a
-          className="brand"
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            setPage('总览');
-          }}
-        >
-          <img
-            className="brand-mark"
-            src="/materials/observatory-mark.png"
-            alt=""
-            width="36"
-            height="36"
-          />
-          <span>资本观察</span>
-        </a>
+        <div className="brand-row">
+          <a
+            className="brand"
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              setPage('总览');
+            }}
+          >
+            <img
+              className="brand-mark"
+              src="/materials/observatory-mark.png"
+              alt=""
+              width="36"
+              height="36"
+            />
+            <span>资本观察</span>
+          </a>
+          <button
+            type="button"
+            ref={glassButton}
+            className="glass-toggle"
+            title="调节玻璃材质"
+            aria-label="调节玻璃材质"
+            aria-expanded={tuning}
+            aria-controls={tuning ? 'glass-tuner' : undefined}
+            onClick={() => toggleGlass(!tuning)}
+          >
+            <SlidersHorizontal size={17} />
+          </button>
+        </div>
         <nav>
           {[
             ['总览', LayoutDashboard],
@@ -402,7 +431,16 @@ function Dashboard() {
               )}
               {page === 'FIRE 进度' && <Fire v3={v3} state={state} action={action} busy={busy} />}
               {page === '设置与数据' && (
-                <DataSettings v3={v3} state={state} action={action} busy={busy} notify={setToast} />
+                <>
+                  {!tuning && <GlassSettings />}
+                  <DataSettings
+                    v3={v3}
+                    state={state}
+                    action={action}
+                    busy={busy}
+                    notify={setToast}
+                  />
+                </>
               )}
             </>
           )}
@@ -419,6 +457,7 @@ function Dashboard() {
           </footer>
         </div>
       </main>
+      {tuning && <GlassSettings close={() => toggleGlass(false)} inactive={modal !== null} />}
       {!hidden && toast && (
         <div role="status" className="toast" inert={modal !== null}>
           <Info size={18} />
@@ -2068,7 +2107,6 @@ function DataSettings({
   const restore = useRef<HTMLInputElement>(null);
   return (
     <>
-      <GlassSettings />
       <section className="panel">
         <Section
           title="数据与备份"

@@ -844,3 +844,127 @@
     display: block;
   }
 }
+
+.brand-row,
+.tuner-heading,
+.tuner-grip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.brand-row {
+  justify-content: space-between;
+}
+.brand-row .brand {
+  padding-right: 0;
+  white-space: nowrap;
+}
+.app .glass-toggle,
+.app .tuner-heading button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  height: var(--control-compact);
+  min-height: var(--control-compact);
+  min-width: var(--control-compact);
+  padding: 0;
+  color: var(--muted);
+  border-radius: var(--radius-control);
+  background: var(--glass-button);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-edge);
+}
+.app .glass-toggle[aria-expanded='true'],
+.app .glass-toggle:hover,
+.app .tuner-heading button:hover {
+  background: var(--glass-selected);
+  color: white;
+}
+.glass-tuner {
+  position: fixed;
+  z-index: 15;
+  right: var(--page-gutter);
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  width: min(344px, 100vw - 2 * var(--space-3));
+  height: fit-content;
+  max-height: calc(100dvh - 2 * var(--space-4) - env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--glass-line);
+  background: var(--glass-sheen), #091420f5;
+  -webkit-backdrop-filter: var(--glass-frost);
+  backdrop-filter: var(--glass-frost);
+  box-shadow:
+    var(--glass-edge),
+    0 12px 48px #0007;
+}
+.glass-tuner[inert],
+.app:has(.journal-dialog[open], .wv-full) .glass-tuner {
+  display: none;
+}
+.tuner-heading {
+  margin-bottom: var(--space-3);
+}
+.tuner-grip {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  flex: 1;
+  height: var(--control-height);
+  color: var(--theme-accent);
+}
+.tuner-grip:active {
+  cursor: grabbing;
+}
+.tuner-grip h2 {
+  font-size: var(--font-section);
+  color: white;
+  margin: 0;
+}
+.app .tuner-heading .glass-reset {
+  padding: 0 var(--space-2);
+  font-size: var(--font-caption);
+}
+.glass-tuner .glass-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1) var(--space-6);
+  font-size: var(--font-caption);
+}
+.glass-tuner .glass-fields input {
+  height: var(--control-height);
+  touch-action: pan-y;
+}
+@media (min-width: 961px) and (max-width: 1200px) {
+  .brand-row .brand {
+    padding: 0;
+    gap: var(--space-2);
+  }
+}
+@media (min-width: 601px) and (max-width: 960px) {
+  .brand-row {
+    flex-direction: column;
+  }
+  .sidebar .brand-row + nav {
+    margin-top: var(--space-3);
+  }
+}
+@media (max-width: 600px) {
+  .glass-tuner {
+    width: calc(100vw - 2 * var(--space-3));
+  }
+  .app .glass-toggle {
+    width: var(--space-12);
+    height: 36px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-tuner {
+    background: var(--glass-overlay);
+  }
+  .glass-tuner .glass-reset {
+    display: none;
+  }
+}
