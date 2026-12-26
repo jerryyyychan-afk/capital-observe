@@ -1,12 +1,10 @@
 // CSS pixels throughout. Panel geometry is independent of the viewport sampling transform.
 // No DOM capture, readback or texture made from the user's data.
-export function lensGeometry(width: number, height: number, radius: number, control: boolean) {
+// Clamp by physical space only. The same user bevel is applied to every
+// surface in the shader, without measuring it again on slider input.
+export function lensGeometry(width: number, height: number, radius: number) {
   const side = Math.min(width, height);
-  const depth = Math.min(
-    side * 0.47,
-    control ? Math.max(7, Math.min(22, side * 0.42)) : Math.max(18, Math.min(54, side * 0.14)),
-  );
-  return { radius: Math.min(radius, side / 2), depth };
+  return { radius: Math.min(radius, side / 2), depth: side * 0.47 };
 }
 
 // Inverse of the fixed layer's CSS transform, about its center. The canvas
@@ -25,18 +23,93 @@ export function backdropUV(
   ];
 }
 
-export const defaults = { blur: 7, refraction: 72, light: 68, dispersion: 42 };
+export const defaults = {
+  blur: 4,
+  refraction: 100,
+  light: 60,
+  dispersion: 100,
+  thickness: 65,
+  bevel: 18,
+  sharpness: 90,
+  seam: 25,
+  reflection: 45,
+  motion: 20,
+  tint: 15,
+};
 export type Glass = typeof defaults;
 export const glassKey = 'capital.glass.v2';
-
+export const savedKey = glassKey + '.presets';
+export const tiltKey = glassKey + '.tilt';
+export const presets = [
+  { name: '晶透', value: defaults },
+  {
+    name: '清浅',
+    value: {
+      ...defaults,
+      blur: 1,
+      thickness: 38,
+      refraction: 64,
+      dispersion: 32,
+      seam: 12,
+      bevel: 11,
+      tint: 6,
+    },
+  },
+  {
+    name: '柔雾',
+    value: {
+      ...defaults,
+      blur: 16,
+      sharpness: 52,
+      dispersion: 24,
+      reflection: 25,
+      light: 48,
+      bevel: 22,
+      tint: 28,
+    },
+  },
+  {
+    name: '棱镜',
+    value: {
+      ...defaults,
+      thickness: 88,
+      bevel: 29,
+      reflection: 82,
+      light: 78,
+      sharpness: 98,
+      motion: 52,
+    },
+  },
+];
+export function glassMax(k: keyof Glass) {
+  return k === 'blur' ? 24 : k === 'bevel' ? 48 : 100;
+}
 export function glassValues(input: Partial<Glass> | null): Glass {
   const result = { ...defaults };
   for (const k of Object.keys(defaults) as (keyof Glass)[]) {
     const value = input?.[k];
     if (typeof value === 'number' && Number.isFinite(value))
-      result[k] = Math.max(0, Math.min(k === 'blur' ? 24 : 100, Math.round(value)));
+      result[k] = Math.max(k === 'bevel' ? 3 : 0, Math.min(glassMax(k), Math.round(value)));
   }
   return result;
+}
+export type Scheme = { name: string; value: Glass };
+export function readSchemes(): Scheme[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(savedKey) || '[]');
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter(
+        (o) =>
+          typeof o?.name === 'string' && o.name.trim() && o.value && typeof o.value === 'object',
+      )
+      .map((o) => ({ name: o.name.slice(0, 24), value: glassValues(o.value) }));
+  } catch {
+    return [];
+  }
+}
+export function lightAngle(input: number, amount: number) {
+  return (Math.max(-1, Math.min(1, input)) * Math.sqrt(amount / 100) * Math.PI) / 12;
 }
 
 export function readGlass() {
@@ -77,6 +150,9 @@ uniform vec4 rect;
 uniform vec3 lens;
 uniform vec2 tone;
 uniform vec4 optics;
+uniform vec4 shape;
+uniform vec2 direction;
+uniform vec2 ambient;
 uniform float density;
 in vec2 local;
 in vec2 screen;
@@ -109,6 +185,7 @@ vec3 sampleAt(vec2 p,float level){
 vec3 frost(vec2 p,float blur){
   vec2 uv=(uvMap*vec3(p,1.)).xy;
   float level=log2(max(1.,blur*density*1.75));
+  if(ambient.y>0.) return tint(textureLod(light,uv,level+.34).rgb,uv);
   vec2 v=mat2(uvMap)*vec2(.78,.32)*blur;
   vec2 w=mat2(uvMap)*vec2(-.32,.78)*blur;
   return tint(.25*(textureLod(light,uv+v,level).rgb+textureLod(light,uv-v,level).rgb
@@ -116,7 +193,7 @@ vec3 frost(vec2 p,float blur){
 }
 
 void main(){
-  float radius=lens.x,depth=lens.y;
+  float radius=lens.x,depth=min(shape.y,lens.y);
   vec2 q=abs(local)-rect.zw*.5+radius;
   vec2 arc=max(q,0.);
   float d=radius-length(arc)-min(max(q.x,q.y),0.);
@@ -139,38 +216,52 @@ void main(){
   float cosI=sqrt(max(0.,1.-sinI*sinI));
   float sinT=sinI/1.5;
   float bend=sinI*sqrt(1.-sinT*sinT)-cosI*sinT;
-  vec2 shift=-n*depth*bend*optics.y*mix(1.,1.2,lens.z);
+  vec2 shift=-n*depth*bend*optics.y*(.32+1.5*shape.x);
   vec2 p=screen+shift;
   float edge=smoothstep(.05,.78,rim);
   float spread=optics.w*min(9.,length(shift)*.22)*edge;
   float level=log2(max(1.,density*(1.+blur*.065)));
   vec3 rgb=sampleAt(p,level);
-  if(spread>.025) {
+  if(spread>(ambient.y > 0. ? .45 : .025)) {
     rgb.r=sampleAt(p+n*spread,level).r;
     rgb.b=sampleAt(p-n*spread,level).b;
   }
-  // A single achromatic reflection on the outer lip. Keep its coverage
-  // independent of bevel depth, blur and dispersion. Filter the strip
-  // analytically so a fractional DPR does not break the line at corners.
+  // Coverage is in CSS pixels. Separate the white specular lip from
+  // the dispersed background and the inner surface of the glass.
   float halfPixel=max(.001,pixel*.5);
-  float width=mix(1.05,.9,lens.z);
   float outer=smoothstep(-halfPixel,halfPixel,d);
-  float line=1.-smoothstep(width-halfPixel,width+halfPixel,d);
-  float facing=dot(n,vec2(-.44,-.898));
-  float key=max(facing,0.);
-  float fill=max(-facing,0.);
-  float corner=abs(n.x*n.y)*2.;
-  // Vary reflection along the rim, never across the face. Broad panels
-  // catch the key on the left and a weaker reflection on the lower right.
-  vec2 uv=local/rect.zw;
-  float along=dot(uv,vec2(abs(n.y),abs(n.x)));
-  float falloff=smoothstep(-.42,.42,along);
-  float glint=.12+key*key*mix(1.32,.36,falloff)
-                  +fill*fill*mix(.19,.75,falloff)+.55*corner;
-  float intensity=clamp(optics.z*glint,0.,1.);
-  rgb=mix(rgb,vec3(.96,.99,1.),line*intensity);
-  // Blend the clear shoulder into the frosted center without a rectangular seam.
+  float softness=1.-shape.z;
+  float width=.88+softness*.92;
+  float line=1.-smoothstep(width-halfPixel,width+halfPixel+softness*1.5,d);
   if(body>0. && edge<1.) rgb=mix(frost(screen,blur),rgb,edge);
+
+  float inset=min(depth*.7,1.6+shape.x*2.15);
+  float inner=1.-smoothstep(.16,.52+halfPixel,abs(d-inset));
+  rgb*=1.-shape.w*inner*(.46+.48*shape.x);
+  if(line>0. && optics.z>0.){
+    float facing=dot(n,direction);
+    float key=max(facing,0.);
+    float fill=max(-facing,0.);
+    float corner=abs(n.x*n.y)*2.;
+    vec2 uv=local/rect.zw;
+    float along=dot(uv,vec2(abs(n.y),abs(n.x)));
+    float falloff=smoothstep(-.43,.43,along+direction.x+.44);
+    float glint=.018+key*key*mix(1.94,.025,falloff)
+                    +fill*fill*mix(.025,1.22,falloff)+.86*corner;
+    // Sample the incident light outside the rim, using the very same
+    // fixed page texture. No content pixels or frame readbacks.
+    vec2 incident=screen+n*(4.+shape.x*14.);
+    vec3 env=sampleAt(incident,level+1.);
+    if(ambient.y==0. && ambient.x>0.){
+      vec2 tangent=vec2(-n.y,n.x)*2.5;
+      env=.5*env+.25*(sampleAt(incident+tangent,level)+sampleAt(incident-tangent,level));
+    }
+    float energy=dot(env,vec3(.24,.65,.11));
+    vec3 hue=env/max(.08,max(env.r,max(env.g,env.b)));
+    vec3 reflection=mix(vec3(.96,.99,1.),hue,ambient.x*smoothstep(.05,.32,energy)*.76);
+    float highlight=1.-exp2(-optics.z*(glint*2.12+ambient.x*energy*6.));
+    rgb=mix(rgb,reflection,line*highlight);
+  }
   float alpha=mix(edge,1.,body)*outer;
   result=vec4(clamp(rgb,0.,1.)*alpha,alpha);
 }`;
@@ -221,6 +312,9 @@ function renderer(gl: WebGL2RenderingContext) {
   const offset = loc('offset'),
     density = loc('density'),
     optics = loc('optics'),
+    shape = loc('shape'),
+    direction = loc('direction'),
+    ambient = loc('ambient'),
     viewport = loc('viewport'),
     uv = loc('uvMap'),
     tone = loc('tone'),
@@ -235,7 +329,7 @@ function renderer(gl: WebGL2RenderingContext) {
       gl.generateMipmap(gl.TEXTURE_2D);
       return gl.getError() === gl.NO_ERROR;
     },
-    setup(style: CSSStyleDeclaration, theme: string, settings: Glass) {
+    setup(style: CSSStyleDeclaration, theme: string) {
       const layer = {
         left: parseFloat(style.left),
         top: parseFloat(style.top),
@@ -251,13 +345,6 @@ function renderer(gl: WebGL2RenderingContext) {
         parseFloat(style.opacity),
       );
       gl.uniform1f(density, Math.max(texWidth / layer.width, texHeight / layer.height));
-      gl.uniform4f(
-        optics,
-        settings.blur,
-        settings.refraction * 0.033,
-        settings.light * 0.014,
-        settings.dispersion * 0.01,
-      );
       gl.uniformMatrix3fv(uv, false, [
         inverse.a / layer.width,
         inverse.b / layer.height,
@@ -270,6 +357,26 @@ function renderer(gl: WebGL2RenderingContext) {
         1,
       ]);
       return true;
+    },
+    material(settings: Glass) {
+      gl.uniform4f(
+        optics,
+        settings.blur,
+        settings.refraction * 0.033,
+        settings.light * 0.014,
+        settings.dispersion * 0.01,
+      );
+      gl.uniform4f(
+        shape,
+        settings.thickness * 0.01,
+        settings.bevel,
+        settings.sharpness * 0.01,
+        settings.seam * 0.01,
+      );
+    },
+    lighting(settings: Glass, angle: number, fast: boolean) {
+      gl.uniform2f(direction, -Math.sin(0.455 + angle), -Math.cos(0.455 + angle));
+      gl.uniform2f(ambient, settings.reflection * 0.01, fast ? 1 : 0);
     },
     start(width: number, height: number, sampleOffset: number) {
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -326,11 +433,26 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
   let navGpu: ReturnType<typeof renderer>;
   let source: HTMLImageElement | undefined, navSource: HTMLImageElement | undefined;
   let settings = readGlass();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let w = 0,
     h = 0,
     tileTop = NaN,
-    navKey = '';
-  let surfaces: Surface[] = [];
+    navKey = '',
+    navWidthCSS = 0;
+  let surfaces: Surface[] = [],
+    navigation: Surface[] = [];
+  let materialDirty = true,
+    navDirty = true;
+  let current = 0,
+    target = 0,
+    lastTime = 0;
+  let fast = false,
+    lastScroll = window.scrollY,
+    settle = 0,
+    resizeTimer = 0;
+  let origin: number | undefined,
+    tilt = false;
+
   function schedule() {
     if (gpu && !frame && !stopped && !document.hidden && !less.matches)
       frame = requestAnimationFrame(paint);
@@ -342,12 +464,89 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
   function applySettings() {
     root.style.setProperty('--glass-radius', settings.blur + 'px');
     root.style.setProperty('--glass-light', String(settings.light / 100));
-    invalidate();
+    root.style.setProperty('--glass-tint', settings.tint + '%');
+    materialDirty = true;
+    if (!settings.motion) neutral();
+    schedule();
   }
   function change(e: Event) {
+    const active = !!settings.motion;
     settings = glassValues((e as CustomEvent<Glass>).detail);
+    if (active !== !!settings.motion) syncTilt();
     applySettings();
   }
+  function aim(value: number) {
+    if (!gpu || reduced.matches || !settings.motion || document.hidden) return;
+    const next = Math.max(-1, Math.min(1, value));
+    // Ignore stationary sensor noise; the last animation frame can sleep.
+    if (Math.abs(next - target) < 0.012) return;
+    target = next;
+    schedule();
+  }
+  function neutral() {
+    origin = undefined;
+    target = 0;
+    if (reduced.matches || !settings.motion || document.hidden) current = 0;
+    navDirty = true;
+    schedule();
+  }
+  function pointer(e: PointerEvent) {
+    if (
+      e.pointerType !== 'mouse' ||
+      !w ||
+      !h ||
+      (e.target instanceof Element && e.target.closest('.glass-settings'))
+    )
+      return;
+    aim((e.clientX / w - 0.5) * 1.6 - (e.clientY / h - 0.5) * 0.7);
+  }
+  function orient(e: DeviceOrientationEvent) {
+    if (e.gamma === null || e.beta === null || !Number.isFinite(e.gamma + e.beta)) return;
+    const angle = ((screen.orientation?.angle ?? 0) * Math.PI) / 180;
+    const reading = e.gamma * Math.cos(angle) + e.beta * Math.sin(angle);
+    origin ??= reading;
+    aim((reading - origin) / 24);
+  }
+  function syncTilt() {
+    window.removeEventListener('deviceorientation', orient);
+    if (tilt && !reduced.matches && !less.matches && !document.hidden && settings.motion && gpu)
+      window.addEventListener('deviceorientation', orient);
+    neutral();
+  }
+  function toggleTilt(e: Event) {
+    tilt = Boolean((e as CustomEvent<boolean>).detail);
+    root.dataset.tilt = tilt ? 'on' : 'off';
+    syncTilt();
+  }
+  function scrollPage() {
+    if (!gpu || document.hidden) return;
+    const y = window.scrollY;
+    if (Math.abs(y - lastScroll) > 9 || fast) {
+      fast = true;
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => {
+        fast = false;
+        schedule();
+      }, 115);
+    }
+    lastScroll = y;
+    schedule();
+  }
+  function resize() {
+    window.clearTimeout(resizeTimer);
+    // Let Safari finish animating its toolbar before reallocating the canvas.
+    if (
+      compact.matches &&
+      w === document.documentElement.clientWidth &&
+      Math.abs(window.innerHeight - h) < h * 0.24
+    ) {
+      resizeTimer = window.setTimeout(invalidate, 120);
+    } else {
+      origin = undefined;
+      invalidate();
+    }
+  }
+
   const sizes = new ResizeObserver(invalidate);
   const observed = new Set<Element>();
   const mutations = new MutationObserver((records) => {
@@ -356,6 +555,7 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
       records.some(
         (m) =>
           !(m.target instanceof SVGElement) &&
+          !(m.target instanceof Element && m.target.closest('.glass-settings')) &&
           (m.type === 'attributes' ||
             [...m.addedNodes, ...m.removedNodes].some((n) => n instanceof HTMLElement)),
       )
@@ -363,9 +563,15 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
       invalidate();
   });
   function fallback() {
+    window.removeEventListener('deviceorientation', orient);
     delete root.dataset.optics;
     loading = undefined;
     texture = navKey = '';
+    materialDirty = navDirty = true;
+    current = target = 0;
+    fast = false;
+    window.clearTimeout(settle);
+    window.clearTimeout(resizeTimer);
     sizes.disconnect();
     observed.clear();
     surfaces = [];
@@ -387,6 +593,7 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
     fallback();
     if (less.matches || stopped) return;
     gpu = createRenderer(canvas);
+    syncTilt();
     invalidate();
   }
   function load(url: string) {
@@ -434,14 +641,14 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
     h = window.innerHeight;
     if (!w || !h) return false;
     const theme = root.dataset.theme ?? '';
-    if (!gpu.setup(style, theme, settings)) {
+    if (!gpu.setup(style, theme)) {
       fallback();
       return false;
     }
 
     const targets = new Set<Element>([root]);
     surfaces = [];
-    const navigation: Surface[] = [];
+    navigation = [];
     for (const el of root.querySelectorAll<HTMLElement>(selector)) {
       if (el.closest('.modal,.wv-full,.wv-sheet')) continue;
       const pinned = !!el.closest('.sidebar');
@@ -461,12 +668,7 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
       )
         continue;
       const control = el.matches(controls);
-      const geo = lensGeometry(
-        box.width,
-        box.height,
-        parseFloat(css.borderTopLeftRadius) || 0,
-        control,
-      );
+      const geo = lensGeometry(box.width, box.height, parseFloat(css.borderTopLeftRadius) || 0);
       (pinned ? navigation : surfaces).push({
         x: box.left,
         y: box.top + (pinned ? 0 : scroll),
@@ -498,7 +700,7 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
     if (canvas.height !== heightPx) canvas.height = heightPx;
     canvas.style.height = height + 'px';
     tileTop = NaN;
-    const key = JSON.stringify([w, h, ratio, texture, theme, settings, navigation]);
+    const key = JSON.stringify([w, h, ratio, texture, theme, navigation]);
     if (navKey !== key) {
       navKey = key;
       const width = Math.ceil(Math.max(0, ...navigation.map((s) => s.x + s.width)));
@@ -515,24 +717,47 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
         if (
           !navGpu ||
           (navSource !== source && !navGpu.upload(source)) ||
-          !navGpu.setup(style, theme, settings)
+          !navGpu.setup(style, theme)
         ) {
           fallback();
           return false;
         }
         navSource = source;
-        navGpu.start(width, h, 0);
-        for (const s of navigation) navGpu.draw(s, 0);
+        navWidthCSS = width;
+        materialDirty = navDirty = true;
       } else clearNav();
     }
     dirty = false;
     return true;
   }
-  function paint() {
+  function paint(time: number) {
     frame = 0;
     if (!gpu || document.hidden) return;
     const scroll = window.scrollY;
     if (dirty && !measure(scroll)) return;
+    const delta = Math.min(40, time - lastTime);
+    lastTime = time;
+    if (current !== target) {
+      current += (target - current) * (1 - Math.exp(-delta / 90));
+      if (Math.abs(current - target) < 0.008) current = target;
+      else schedule();
+      navDirty = true;
+    }
+    const angle = lightAngle(current, settings.motion);
+    if (materialDirty) {
+      gpu.material(settings);
+      navGpu?.material(settings);
+      materialDirty = false;
+      navDirty = true;
+    }
+    if (navDirty && navGpu) {
+      navGpu.lighting(settings, angle, false);
+      navGpu.start(navWidthCSS, h, 0);
+      for (const s of navigation) navGpu.draw(s, 0);
+      navDirty = false;
+    }
+    gpu.lighting(settings, angle, fast);
+
     const tile = glassWindow(scroll, h, tileTop);
     if (tile.top !== tileTop) {
       tileTop = tile.top;
@@ -562,9 +787,15 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
     attributeFilter: ['class', 'data-theme', 'aria-pressed', 'open', 'hidden'],
   });
   window.addEventListener(glassKey, change);
-  window.addEventListener('scroll', schedule, { passive: true });
-  window.addEventListener('resize', invalidate);
+  window.addEventListener('scroll', scrollPage, { passive: true });
+  window.addEventListener('resize', resize);
+  window.addEventListener('pointermove', pointer);
+  document.addEventListener('pointerleave', neutral);
+  window.addEventListener('blur', neutral);
+  window.addEventListener(tiltKey, toggleTilt);
+  reduced.addEventListener('change', syncTilt);
   document.addEventListener('visibilitychange', invalidate);
+  document.addEventListener('visibilitychange', syncTilt);
   reset();
   return () => {
     stopped = true;
@@ -576,8 +807,14 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
     canvas.removeEventListener('webglcontextrestored', reset);
     fixed.removeEventListener('webglcontextrestored', reset);
     window.removeEventListener(glassKey, change);
-    window.removeEventListener('scroll', schedule);
-    window.removeEventListener('resize', invalidate);
+    window.removeEventListener('scroll', scrollPage);
+    window.removeEventListener('resize', resize);
+    window.removeEventListener('pointermove', pointer);
+    document.removeEventListener('pointerleave', neutral);
+    window.removeEventListener('blur', neutral);
+    window.removeEventListener(tiltKey, toggleTilt);
+    reduced.removeEventListener('change', syncTilt);
     document.removeEventListener('visibilitychange', invalidate);
+    document.removeEventListener('visibilitychange', syncTilt);
   };
 }

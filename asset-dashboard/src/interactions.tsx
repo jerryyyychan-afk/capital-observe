@@ -2,7 +2,19 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { createPortal } from 'react-dom';
 import { GripVertical, X } from 'lucide-react';
 import { LiquiGlass } from '@liqui-design/glass';
-import { mountOptics, readGlass, glassKey, defaults, type Glass } from './glassOptics';
+import {
+  mountOptics,
+  readGlass,
+  glassKey,
+  defaults,
+  type Glass,
+  type Scheme,
+  readSchemes,
+  glassMax,
+  tiltKey,
+  savedKey,
+  presets,
+} from './glassOptics';
 
 export function GlassBackground() {
   const canvas = useRef<HTMLCanvasElement>(null),
@@ -19,11 +31,64 @@ export function GlassBackground() {
 }
 
 const glassFields = [
-  ['blur', '背景模糊'],
-  ['refraction', '折射强度'],
-  ['light', '边缘高光'],
-  ['dispersion', '边缘色散'],
+  [
+    ['blur', '背景模糊'],
+    ['refraction', '折射强度'],
+    ['light', '边缘高光'],
+    ['dispersion', '边缘色散'],
+  ],
+  [
+    ['thickness', '玻璃厚度'],
+    ['bevel', '倒角宽度'],
+    ['sharpness', '高光锐度'],
+    ['seam', '内缘暗线'],
+  ],
+  [
+    ['reflection', '环境反射'],
+    ['motion', '动态光源'],
+    ['tint', '玻璃染色'],
+  ],
 ] as const;
+function preview(value: Glass) {
+  window.dispatchEvent(new CustomEvent(glassKey, { detail: value }));
+}
+function TiltControl({ disabled }: { disabled: boolean }) {
+  const [enabled, setEnabled] = useState(false);
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    setEnabled(document.querySelector('.app')?.getAttribute('data-tilt') === 'on');
+  }, []);
+  async function toggle() {
+    const motion = window.DeviceOrientationEvent as
+      (typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> }) | undefined;
+    if (!enabled) {
+      if (!motion || !window.isSecureContext) {
+        setMessage('此浏览器不支持设备倾斜');
+        return;
+      }
+      try {
+        if (motion.requestPermission && (await motion.requestPermission()) !== 'granted') {
+          setMessage('设备未授权，倾斜跟光已关闭');
+          return;
+        }
+      } catch {
+        setMessage('无法开启倾斜跟光');
+        return;
+      }
+    }
+    setMessage('');
+    window.dispatchEvent(new CustomEvent(tiltKey, { detail: !enabled }));
+    setEnabled(!enabled);
+  }
+  return (
+    <div className="tilt-control">
+      <button type="button" disabled={disabled && !enabled} aria-pressed={enabled} onClick={toggle}>
+        {enabled ? '关闭倾斜跟光' : '开启倾斜跟光'}
+      </button>
+      {message && <small role="status">{message}</small>}
+    </div>
+  );
+}
 
 export function GlassSettings({ close, inactive }: { close?: () => void; inactive?: boolean }) {
   const panel = useRef<HTMLElement>(null);
@@ -53,7 +118,11 @@ export function GlassSettings({ close, inactive }: { close?: () => void; inactiv
   useLayoutEffect(() => {
     if (!floating) return;
     const node = panel.current!;
+    let width = window.innerWidth;
     const fit = () => {
+      if (window.innerWidth === width && node.getBoundingClientRect().bottom <= window.innerHeight)
+        return;
+      width = window.innerWidth;
       node.style.removeProperty('left');
       node.style.removeProperty('top');
       drag.current = null;
@@ -69,16 +138,61 @@ export function GlassSettings({ close, inactive }: { close?: () => void; inactiv
     node.style.top = Math.min(start.bottom, Math.max(start.top, e.clientY - start.dy)) + 'px';
   }
   const [value, setValue] = useState(defaults);
-  useEffect(() => setValue(readGlass()), []);
+  const [before, setBefore] = useState(defaults);
+  const [comparing, compare] = useState(false);
+  const [custom, setCustom] = useState<Scheme[]>([]);
+  const [tab, select] = useState(0);
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  const [warning, warn] = useState('');
+  const [savedName, setSavedName] = useState('');
+  const current = useRef(defaults);
+  useEffect(() => {
+    const saved = readGlass();
+    current.current = saved;
+    setBefore(saved);
+    setValue(saved);
+    setCustom(readSchemes());
+    return () => preview(current.current);
+  }, []);
+  const options = [...presets, ...custom];
+  const shown = comparing ? before : value;
+  const equals = (a: Glass, b: Glass) =>
+    Object.keys(defaults).every((k) => a[k as keyof Glass] === b[k as keyof Glass]);
   function update(next: Glass) {
+    compare(false);
+    current.current = next;
     setValue(next);
-    window.dispatchEvent(new CustomEvent(glassKey, { detail: next }));
+    preview(next);
     try {
       localStorage.setItem(glassKey, JSON.stringify(next));
+      warn('');
     } catch {
-      /* Private browsing can disallow storage. */
+      warn('浏览器未允许保存，当前调整仅供预览');
     }
   }
+  function save() {
+    const label = name.trim();
+    if (!label) return;
+    if (options.some((o) => o.name === label)) {
+      warn('已有同名方案，请换个名字');
+      return;
+    }
+    const next = [...custom, { name: label, value }];
+    try {
+      localStorage.setItem(savedKey, JSON.stringify(next));
+      setCustom(next);
+      setNaming(false);
+      setSavedName(label);
+      setName('');
+      warn('');
+    } catch {
+      warn('浏览器未允许保存方案');
+    }
+  }
+  const active = options.find((o) => equals(o.value, shown));
+  const selected = options.find((o) => o.name === savedName && equals(o.value, shown)) ?? active;
+
   return (
     <section
       ref={panel}
@@ -118,7 +232,12 @@ export function GlassSettings({ close, inactive }: { close?: () => void; inactiv
           <h2>玻璃材质</h2>
           {!close && <p>实时预览 · 仅保存在此设备</p>}
         </div>
-        <button className="glass-reset" type="button" onClick={() => update({ ...defaults })}>
+        <button
+          className="glass-reset"
+          disabled={comparing}
+          type="button"
+          onClick={() => update({ ...defaults })}
+        >
           恢复默认
         </button>
         {close && (
@@ -127,30 +246,148 @@ export function GlassSettings({ close, inactive }: { close?: () => void; inactiv
           </button>
         )}
       </div>
-      <div className="glass-fields">
-        {glassFields.map(([key, name]) => {
-          const max = key === 'blur' ? 24 : 100;
-          return (
-            <label key={key}>
-              <span>{name}</span>
-              <output aria-hidden="true">
-                {value[key]}
-                {key === 'blur' ? ' px' : '%'}
-              </output>
-              <input
-                aria-label={name}
-                type="range"
-                min={0}
-                max={max}
-                value={value[key]}
-                aria-valuetext={value[key] + (key === 'blur' ? ' 像素' : '%')}
-                style={{ '--amount': (value[key] / max) * 100 + '%' } as React.CSSProperties}
-                onChange={(e) => update({ ...value, [key]: e.currentTarget.valueAsNumber })}
-              />
-            </label>
-          );
-        })}
+      <div className="glass-tabs" role="group" aria-label="调节分组">
+        {['基础', '轮廓', '环境'].map((label, i) => (
+          <button type="button" key={label} aria-pressed={tab === i} onClick={() => select(i)}>
+            {label}
+          </button>
+        ))}
       </div>
+      {glassFields.map((fields, index) => (
+        <div key={index} data-group={index} hidden={tab !== index} className="glass-fields">
+          {fields.map(([key, name]) => {
+            const max = glassMax(key),
+              min = key === 'bevel' ? 3 : 0;
+            const px = key === 'blur' || key === 'bevel';
+            return (
+              <label key={key}>
+                <span>{name}</span>
+                <output aria-hidden="true">
+                  {shown[key]}
+                  {px ? ' px' : '%'}
+                </output>
+                <input
+                  aria-label={name}
+                  type="range"
+                  min={min}
+                  max={max}
+                  value={shown[key]}
+                  disabled={comparing}
+                  aria-valuetext={shown[key] + (px ? ' 像素' : '%')}
+                  style={
+                    {
+                      '--amount': ((shown[key] - min) / (max - min)) * 100 + '%',
+                    } as React.CSSProperties
+                  }
+                  onChange={(e) => update({ ...value, [key]: e.currentTarget.valueAsNumber })}
+                />
+              </label>
+            );
+          })}
+          {index === 2 && (
+            <>
+              <TiltControl disabled={comparing || !shown.motion} />
+              <small className="pointer-note">
+                {shown.motion ? '移动指针查看边缘反光' : '动态光源已关闭'}
+              </small>
+              <small className="motion-note">系统已开启减少动态效果</small>
+            </>
+          )}
+        </div>
+      ))}
+      <div className="glass-schemes">
+        {naming ? (
+          <>
+            <input
+              autoFocus
+              aria-label="方案名称"
+              placeholder="方案名称"
+              maxLength={24}
+              value={name}
+              onChange={(e) => {
+                setName(e.currentTarget.value);
+                warn('');
+              }}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === 'Enter') save();
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setNaming(false);
+                  warn('');
+                }
+              }}
+            />
+            <button type="button" onClick={save} disabled={!name.trim()}>
+              确认保存
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNaming(false);
+                warn('');
+              }}
+            >
+              取消
+            </button>
+          </>
+        ) : (
+          <>
+            <select
+              disabled={comparing}
+              aria-label="玻璃方案"
+              value={selected?.name ?? ''}
+              onChange={(e) => {
+                const scheme = options.find((o) => o.name === e.currentTarget.value);
+                if (scheme) {
+                  update(scheme.value);
+                  setSavedName(scheme.name);
+                }
+              }}
+            >
+              <option value="" disabled>
+                自定义
+              </option>
+              <optgroup label="预设">
+                {presets.map((o) => (
+                  <option key={o.name}>{o.name}</option>
+                ))}
+              </optgroup>
+              {custom.length > 0 && (
+                <optgroup label="我的方案">
+                  {custom.map((o) => (
+                    <option key={o.name}>{o.name}</option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+            <button
+              type="button"
+              disabled={comparing}
+              onClick={() => {
+                setNaming(true);
+                warn('');
+              }}
+            >
+              保存方案
+            </button>
+            <button
+              type="button"
+              aria-pressed={comparing}
+              disabled={!comparing && equals(before, value)}
+              title="对比打开面板时的参数"
+              onClick={() => {
+                preview(comparing ? value : before);
+                compare(!comparing);
+              }}
+            >
+              {comparing ? '返回当前' : '对比调前'}
+            </button>
+          </>
+        )}
+      </div>
+      {warning && <p role="status">{warning}</p>}
+
       <p className="glass-basic">当前使用基础玻璃，仅支持调整模糊。</p>
       <p className="glass-reduced">系统已开启减少透明度，玻璃效果已暂停。</p>
     </section>
@@ -328,7 +565,11 @@ export function useCardLight() {
   }, []);
   return {
     onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.pointerType === 'touch' || matchMedia('(prefers-reduced-motion: reduce)').matches)
+      if (
+        e.currentTarget.dataset.optics ||
+        e.pointerType === 'touch' ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches
+      )
         return;
       const card = (e.target as Element).closest<HTMLElement>(cardSelector);
       if (card !== current.current) {

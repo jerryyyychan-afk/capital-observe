@@ -6,6 +6,9 @@ import {
   glassValues,
   glassWindow,
   defaults,
+  lightAngle,
+  presets,
+  glassMax,
 } from '../src/glassOptics.ts';
 
 test('optical rims leave the center clear and clamp pill radii', () => {
@@ -16,15 +19,12 @@ test('optical rims leave the center clear and clamp pill radii', () => {
     [320, 840],
     [18, 18],
   ]) {
-    for (const compact of [true, false]) {
-      const { depth, radius } = lensGeometry(w, h, 999, compact);
-      assert.ok(depth > 0 && depth < Math.min(w, h) / 2);
-      assert.equal(radius, Math.min(w, h) / 2);
-    }
+    const { depth, radius } = lensGeometry(w, h, 999);
+    assert.ok(depth > 0 && depth < Math.min(w, h) / 2);
+    assert.equal(radius, Math.min(w, h) / 2);
   }
-  assert.equal(lensGeometry(1200, 700, 20, false).depth, 54);
-  assert.equal(lensGeometry(120, 60, 30, true).depth, 22);
-  assert.equal(lensGeometry(208, 860, 20, false).radius, 20);
+  assert.equal(lensGeometry(208, 860, 20).radius, 20);
+  assert.ok(lensGeometry(1200, 700, 20).depth >= glassMax('bevel'));
 });
 test('rim samples stay aligned with the rotated and skewed background in either orientation', () => {
   for (const degrees of [11, 26]) {
@@ -48,6 +48,7 @@ test('rim samples stay aligned with the rotated and skewed background in either 
 test('glass preferences support zero, reject corrupt fields and respect slider limits', () => {
   assert.deepEqual(glassValues(null), defaults);
   assert.deepEqual(glassValues({ blur: -1, light: Infinity, refraction: 123, dispersion: 0 }), {
+    ...defaults,
     blur: 0,
     light: defaults.light,
     refraction: 100,
@@ -70,4 +71,26 @@ test('scrolling changes texture coordinates without moving the panel in the docu
       assert.equal(local + top, panelY);
     }
   }
+});
+
+test('legacy settings keep all four values and inherit only the added controls', () => {
+  const legacy = { blur: 8, refraction: 91, light: 0, dispersion: 24 };
+  assert.deepEqual(glassValues(legacy), { ...defaults, ...legacy });
+  assert.equal(Object.keys(defaults).length, 11);
+  assert.deepEqual(glassValues({ thickness: -1, bevel: 0, seam: 220, reflection: NaN, tint: 0 }), {
+    ...defaults,
+    thickness: 0,
+    bevel: 3,
+    seam: 100,
+    tint: 0,
+  });
+  assert.equal(glassValues({ bevel: 60 }).bevel, 48);
+  for (const profile of presets) assert.deepEqual(glassValues(profile.value), profile.value);
+});
+test('the light stays within fifteen degrees and motion zero fixes the direction', () => {
+  for (const input of [-4, -1, 0, 0.3, 1, 4]) {
+    assert.ok(Math.abs(lightAngle(input, 100)) <= Math.PI / 12);
+    assert.equal(Math.abs(lightAngle(input, 0)), 0);
+  }
+  assert.ok(lightAngle(0.5, 30) < lightAngle(0.5, 80));
 });

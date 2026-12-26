@@ -762,10 +762,10 @@
   /* Zero-blur inset strokes preserve the specular line at display
      resolution even when the WebGL backdrop is downsampled. */
   --glass-lip:
-    inset 0 1px 0 rgb(247 253 255 / calc(0.06 + 0.56 * var(--glass-light))),
-    inset 1px 0 0 rgb(224 247 255 / calc(0.04 + 0.31 * var(--glass-light))),
-    inset 0 -1px 0 rgb(218 240 255 / calc(0.04 + 0.23 * var(--glass-light))),
-    inset -1px 0 0 rgb(214 238 255 / calc(0.03 + 0.12 * var(--glass-light)));
+    inset 0 1px 0 rgb(247 253 255 / calc(0.04 + 0.23 * var(--glass-light))),
+    inset 1px 0 0 rgb(224 247 255 / calc(0.03 + 0.13 * var(--glass-light))),
+    inset 0 -1px 0 rgb(218 240 255 / calc(0.03 + 0.09 * var(--glass-light))),
+    inset -1px 0 0 rgb(214 238 255 / calc(0.02 + 0.05 * var(--glass-light)));
   --glass-edge: var(--glass-lip), 0 8px 20px #0002;
 }
 .app[data-optics] :is(.segmented, .wv-choices) {
@@ -974,5 +974,147 @@
   }
   .glass-tuner .glass-reset {
     display: none;
+  }
+}
+
+/* One shared optical profile, tinted by the current page's light. */
+.app[data-optics] {
+  --glass-wash: color-mix(
+    in srgb,
+    var(--theme-accent) calc(var(--glass-tint, 15%) * 0.28),
+    transparent
+  );
+  --glass-sheen:
+    linear-gradient(145deg, #ffffff0b, transparent 46%, #e0f3ff04),
+    linear-gradient(var(--glass-wash), var(--glass-wash));
+}
+.glass-tabs,
+.glass-schemes {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.glass-tabs {
+  background: var(--glass-recess);
+  padding: var(--space-1);
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-pill);
+  gap: 0;
+  width: min(100%, 344px);
+}
+.glass-schemes {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--glass-line);
+  margin-top: var(--space-2);
+  max-width: 480px;
+}
+.glass-schemes :is(input, select) {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  text-overflow: ellipsis;
+}
+.app[data-theme]
+  .glass-settings
+  :is(.glass-tabs, .glass-schemes, .tilt-control)
+  :is(button, select, input) {
+  min-height: var(--control-compact);
+  height: var(--control-compact);
+  font-size: var(--font-caption);
+  padding: 0 var(--space-3);
+  margin: 0;
+  color: #e1edf6;
+  white-space: nowrap;
+}
+.app[data-theme] .glass-settings .glass-tabs button {
+  flex: 1;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  border-radius: var(--radius-pill);
+}
+.app[data-theme] .glass-settings button[aria-pressed='true'] {
+  background: var(--glass-selected);
+  box-shadow: var(--glass-edge);
+  color: white;
+}
+.app[data-theme] .glass-settings button:disabled {
+  opacity: 0.48;
+}
+.tilt-control {
+  align-self: center;
+}
+.tilt-control small {
+  display: block;
+}
+.glass-fields[hidden],
+.motion-note,
+.app:not([data-optics]) :is(.glass-tabs, .glass-schemes, .glass-fields:not([data-group='0'])) {
+  display: none;
+}
+.app:not([data-optics]) .glass-fields[data-group='0'] {
+  display: grid;
+}
+@media (max-width: 600px) {
+  .glass-tuner {
+    padding: var(--space-2) var(--space-3) var(--space-3);
+    max-height: min(54dvh, calc(100dvh - 140px));
+  }
+  .glass-tuner :is(.tuner-heading, .glass-tabs) {
+    margin-bottom: var(--space-2);
+  }
+  .glass-tuner .glass-schemes {
+    margin-top: var(--space-1);
+    padding-top: var(--space-2);
+  }
+  .app[data-theme]
+    .glass-tuner
+    :is(.glass-tabs, .glass-schemes, .tilt-control)
+    :is(button, select, input) {
+    padding: 0 var(--space-2);
+    min-height: 36px;
+  }
+  .glass-tuner .glass-fields input[type='range'] {
+    min-height: 36px;
+    height: 36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tilt-control {
+    display: none;
+  }
+  .motion-note {
+    display: block;
+    align-self: center;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app:not([data-optics]) .glass-fields[data-group='0'] {
+    display: none;
+  }
+}
+
+.pointer-note {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .tilt-control {
+    display: none;
+  }
+  .pointer-note {
+    display: block;
+    align-self: center;
+    color: var(--muted);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-fields[data-group='2'] label:nth-child(2) {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .app[data-theme] .glass-settings .glass-schemes :is(input, select) {
+    font-size: var(--font-section);
   }
 }
