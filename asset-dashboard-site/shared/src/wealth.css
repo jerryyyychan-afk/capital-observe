@@ -715,7 +715,7 @@
 .wv-bottom .wv-extra,
 .wv-bottom .wv-modes,
 .wv-bottom .wv-date {
-  background: linear-gradient(145deg, #102327de, #071015db 60%, #101c22de);
+  background: var(--glass-float);
   border: 1px solid #b0ede32e;
   backdrop-filter: blur(20px);
   box-shadow:
@@ -1059,7 +1059,7 @@
   color: #efffff;
 }
 .wv-vault.wv-cover button.wv-enter:hover {
-  background: #24515c;
+  background: var(--glass-selected);
 }
 .wv-vault button.wv-leave {
   right: calc(var(--space-v) + 50px);
@@ -1323,10 +1323,6 @@
 @media (min-width: 1101px) {
   .app[data-theme='overview']:has(.wv-overview) .sidebar .nav {
     font-size: var(--font-section);
-  }
-  .app[data-theme='overview']:has(.wv-overview) .sidebar {
-    background: linear-gradient(160deg, #10181f, #0b1016);
-    border-color: #7fabc428;
   }
   .app[data-theme='overview']:has(.wv-overview) .page-heading p {
     font-size: var(--font-body);
@@ -1633,7 +1629,7 @@
   gap: var(--space-2);
   border-radius: var(--radius-pill);
   border: 1px solid #b0e0ed38;
-  background: #09191ecf;
+  background: var(--glass-float);
   color: #f2fcff;
   backdrop-filter: blur(18px);
   padding: var(--space-2) var(--space-4);
@@ -1666,7 +1662,7 @@
 }
 .gs-dock button:hover,
 .gs-tools button:hover {
-  background: #2a474f;
+  background: var(--glass-hover);
 }
 .gs-info {
   display: flex;
@@ -1686,7 +1682,7 @@
   min-width: 13%;
   max-width: 18%;
   padding: var(--space-1);
-  background: linear-gradient(120deg, #03161ca6, #03161ce8);
+  background: var(--glass-float);
   box-shadow: 0 0 14px 4px #03161ca1;
   backdrop-filter: blur(6px);
   transform-origin: top left;
@@ -1790,7 +1786,7 @@
   justify-content: center;
   width: min(48vw, 320px);
   border-radius: var(--radius-pill);
-  background: #163c42;
+  background: var(--glass-selected);
   padding: var(--space-2) var(--space-4);
   gap: var(--space-1);
   min-height: 50px;

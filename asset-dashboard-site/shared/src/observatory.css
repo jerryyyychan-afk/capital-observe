@@ -351,7 +351,6 @@ textarea:focus {
   border-radius: var(--radius-control);
 }
 th {
-  background: #202025;
   color: #a9a3b1;
   padding: var(--space-4) var(--space-4);
 }
@@ -359,9 +358,6 @@ td {
   padding: var(--space-4) var(--space-4);
   border-bottom-color: #2a282f;
   font-size: var(--font-caption);
-}
-tr:hover td {
-  background: #222026;
 }
 .number {
   font-size: var(--font-caption);
@@ -1058,7 +1054,6 @@ footer {
   padding: var(--card-padding);
   border: 0;
   border-radius: var(--radius-card);
-  background: #191c21;
 }
 .two-columns .section-heading p {
   max-width: none;

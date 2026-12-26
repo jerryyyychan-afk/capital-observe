@@ -92,8 +92,8 @@
   fill: #abb5c2;
 }
 .active-account .recharts-default-tooltip {
-  background: #172026 !important;
-  border: 1px solid #45535c !important;
+  background: var(--glass-overlay) !important;
+  border: 1px solid var(--glass-line) !important;
   border-radius: var(--radius-control);
 }
 .active-account .recharts-tooltip-label {
@@ -282,18 +282,8 @@
 }
 
 /* Execution journal: rose glass identity; financial amount colors stay semantic. */
-.app[data-theme='execution'] .records-table {
-  border-color: var(--theme-edge);
-  box-shadow: inset 0 1px 0 #ffffff12;
-}
-.app[data-theme='execution'] .journal-table th {
-  background: #e8b7c70a;
-  color: #d6c3cc;
-  border-bottom-color: var(--theme-edge);
-}
-.app[data-theme='execution'] .journal-day:hover,
 .app[data-theme='execution'] .journal-day.is-expanded {
-  background: #e8b7c70a;
+  background: var(--glass-inlay);
 }
 .app[data-theme='execution'] .journal-day.is-expanded > td:first-child {
   box-shadow: inset 2px 0 var(--theme-accent);
@@ -309,7 +299,7 @@
   transform: rotate(90deg);
 }
 .app[data-theme='execution'] .journal-detail-row {
-  background: #0c0f14a6;
+  background: var(--glass-recess);
 }
 .app[data-theme='execution'] .journal-detail + .journal-detail {
   border-top: 1px solid #e8b7c714;
@@ -333,21 +323,32 @@
 
 /* One viewport, one sheet of light. Keep fixed descendants anchored to
    the viewport by isolating the app without a filter or a transform. */
+/* Portalled data hints live outside the app. Keep their optical values in scope. */
+:root {
+  --glass-line: #d3ecff29;
+  --glass-overlay: #091420d6;
+  --glass-frost: blur(18px) saturate(124%);
+}
 .app[data-theme] {
   isolation: isolate;
   background: transparent;
-  --glass-blur: blur(12px) saturate(124%);
-  --glass-fill: linear-gradient(145deg, #ffffff09, transparent 44%, #ffffff04), #090f16a6;
+  --glass-blur: var(--glass-frost);
+  --glass-sheen: linear-gradient(145deg, #ffffff0b, transparent 46%, #e0f3ff04);
+  --glass-fill: var(--glass-sheen), #07121d87;
+  --glass-float: var(--glass-sheen), #07121dc4;
   --glass-edge:
-    inset 0 1px 0 #ffffff2a, inset 1px 0 0 #ffffff0b, inset 0 -1px 0 #ffffff0d, 0 6px 20px #00000017;
+    inset 0 1px 0 #ffffff30, inset 1px 0 0 #ffffff0f, inset -1px -1px 0 #bed7ff17, 0 8px 20px #0002;
+  --glass-recess: #040d193d;
+  --glass-inlay: color-mix(in srgb, var(--theme-accent) 8%, transparent);
+  --glass-hover: color-mix(in srgb, var(--theme-accent) 12%, transparent);
+  --glass-button: linear-gradient(155deg, #ffffff19, #ffffff02 62%, #ffffff0b), #1427364f;
   --glass-selected:
-    radial-gradient(ellipse at 82% 128%, var(--theme-edge), transparent 68%),
-    linear-gradient(155deg, #ffffff1c, transparent 48%, #ffffff15),
-    color-mix(in srgb, var(--theme-accent) 23%, #091622be);
-  --glass-button: linear-gradient(155deg, #ffffff17, #ffffff02 62%, #ffffff0a), #18212c70;
+    linear-gradient(148deg, #ffffff23, transparent 48%, #ffffff0d),
+    color-mix(in srgb, var(--theme-accent) 22%, #0a1b2c7a);
   --lq-tint: #010813e6;
   --lq-tint-deep: #01101e90;
-  --muted: #b6c0cb;
+  --muted: #c1cdd7;
+  --line: #e1f2ff21;
 }
 .app[data-theme]::before {
   content: '';
@@ -398,64 +399,46 @@
   border-radius: inherit;
   box-shadow: none;
 }
-.app[data-theme] :is(.sidebar, .wealth),
-.app[data-theme] .gs-host.wv-cover[open] {
-  background: linear-gradient(125deg, #ffffff09, transparent 56%), #07111855;
-  border-color: var(--theme-edge);
-  box-shadow: var(--glass-edge);
-}
-.app[data-theme] .sidebar {
-  background-color: #040a1285;
-}
-.app[data-theme]
-  :is(.nav:not(.active), .segmented button:not(.selected), .terminal-status, .page-heading p) {
-  color: #c5cfd8;
-}
-.app[data-theme] .gs-host.wv-cover[open] {
-  background: #05131911;
-}
+/* The sidebar and all page-level surfaces share one tint and one bevel.
+   Avoid a second frosted layer inside an already refracting panel. */
 .app[data-theme]
   :is(
+    .sidebar,
     .panel,
     .chart-section,
     .allocation-instrument,
     .holdings-section,
     .insight,
     .metric,
-    .account-stat,
     .fire-metrics > :where(div),
     .records-table,
     .bp-card
   ) {
   background: var(--glass-fill);
-  border-color: #ffffff18;
+  background-blend-mode: normal;
+  border-color: var(--glass-line);
   box-shadow: var(--glass-edge);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
-.app[data-theme] :is(.chart-section, .allocation-instrument, .holdings-section, .records-table) {
-  background-color: #070f18c9;
+.app[data-theme] :is(.wealth, .gs-host.wv-cover[open]) {
+  background: var(--glass-sheen), #05131c36;
+  border-color: var(--glass-line);
+  box-shadow: var(--glass-edge);
 }
 .app[data-theme]
-  :is(
-    .balance-hero,
-    .metric,
-    .account-stat,
-    .fire-metrics > div,
-    .panel.living-reserve,
-    .bp-overview.panel
-  ) {
-  background: linear-gradient(125deg, #ffffff09, transparent), #091119a1;
-  border-color: var(--theme-edge);
+  :is(.nav:not(.active), .segmented button:not(.selected), .terminal-status, .page-heading p) {
+  color: #d9e3ec;
+  text-shadow: 0 1px 3px #0309149e;
 }
-.app[data-theme] .panel :is(.panel, .bp-card) {
-  background: #0b131a58;
-  box-shadow: inset 0 1px 0 #ffffff0e;
+.app[data-theme] :is(.panel, .modal) :is(.panel, .bp-card, .records-table) {
+  background: var(--glass-recess);
+  box-shadow: inset 0 1px 0 #ffffff10;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 .app[data-theme] :is(.modal, .toast, .journal-dialog, .wv-sheet) {
-  background: linear-gradient(140deg, #ffffff0b, transparent), #0c131bef;
+  background: var(--glass-sheen), var(--glass-overlay);
   border-color: var(--theme-edge);
   box-shadow:
     var(--glass-edge),
@@ -471,13 +454,13 @@
   box-shadow: var(--glass-edge);
 }
 .app[data-theme] .journal-plan {
-  background: color-mix(in srgb, var(--plan-tone) 6%, #0c111aab);
+  background: color-mix(in srgb, var(--plan-tone) 8%, var(--glass-recess));
   box-shadow: inset 0 1px 0 #ffffff16;
 }
 .app[data-theme] :is(.segmented, .wv-choices, .wv-strip, .wv-modes) {
   position: relative;
   isolation: isolate;
-  background: #050b1275;
+  background: var(--glass-recess);
   border-color: #ffffff21;
   box-shadow:
     inset 0 1px 3px #0004,
@@ -490,20 +473,131 @@
     textarea,
     select
   ) {
-  background-color: #080e175e;
+  background-color: var(--glass-recess);
   box-shadow:
     inset 0 1px 4px #0004,
     0 1px 0 #ffffff15;
 }
+/* Inner content gets a low-contrast wash, never another opaque card.
+   Preserve semantic colors on the data itself, including gains and losses. */
+.app[data-theme] th,
+.app[data-theme] .review-table-head {
+  background: var(--glass-inlay);
+  color: #d2dee7;
+  border-bottom-color: var(--glass-line);
+}
+.app[data-theme] td {
+  border-bottom-color: var(--line);
+}
+.app[data-theme] tr:hover td {
+  background: var(--glass-inlay);
+}
+@media (min-width: 1201px) {
+  .two-columns .section-heading > div {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+  .two-columns .section-heading p {
+    margin: 0;
+  }
+}
+.app[data-theme] :is(.track, .weight-bar, .bp-meter, .wv-meter) {
+  background: #000b185e;
+  box-shadow:
+    inset 0 1px 3px #0003,
+    0 1px 0 #ffffff16;
+}
+.app[data-theme] .track > span {
+  background: color-mix(in srgb, var(--group-color) 90%, transparent);
+  box-shadow: inset 0 1px 0 #ffffff52;
+}
+.app[data-theme] .track > i {
+  box-shadow: 0 1px 3px #0008;
+}
+.app[data-theme]
+  :is(
+    .empty,
+    .subtle,
+    .modal-footer > span,
+    .allocation-meta,
+    .allocation-top small,
+    .section-heading p,
+    .insight p,
+    .metric small,
+    .quiet-note,
+    .chart-foot,
+    .import-save-hint,
+    .dropzone p
+  ) {
+  color: var(--muted);
+}
+.app[data-theme] :is(.insight > span, .chips > span, .date-chips label) {
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  border-color: var(--glass-line);
+}
+.app[data-theme] :is(.source-pane, .execution-new-product) {
+  background: var(--glass-recess);
+}
+.app[data-theme] :is(.notice.warning, .review-values input[aria-invalid='true']) {
+  background: #f8b67614;
+  border-color: #efb47059;
+  color: #ffdbb4;
+}
+.app[data-theme] .notice.success {
+  background: #8de5c413;
+  border-color: #8de5c450;
+  color: #bef4dc;
+}
+.app[data-theme]
+  :is(.search, input, textarea, select):where(
+    :not(:focus, [aria-invalid='true'], .search input, [type='checkbox'], [type='radio'])
+  ) {
+  border-color: var(--glass-line);
+}
+.app[data-theme] :is(.data-hint-trigger, .text-button, .modal-heading button[aria-label]) {
+  background: transparent;
+}
+/* Some WebKit compositors skip blur across nested backdrop roots.
+   Defocus the inactive page itself while keeping the dialog crisp. */
+.app[data-theme] > main[inert],
+.app[data-theme] > .sidebar[inert],
+.app[data-theme]:has(.journal-dialog[open]) > main {
+  filter: blur(9px);
+}
+.app[data-theme]:has(main[inert], .journal-dialog[open]) > .glass-optics {
+  filter: blur(9px);
+}
+.app[data-theme] .modal-backdrop,
+.app[data-theme] .journal-dialog::backdrop {
+  background: #02081177;
+  backdrop-filter: none;
+}
+.app[data-theme] .modal {
+  background: var(--glass-float);
+}
+.data-hint,
+.app[data-theme] :is(.bp-tip, .recharts-default-tooltip) {
+  background: var(--glass-overlay);
+  -webkit-backdrop-filter: var(--glass-frost);
+  backdrop-filter: var(--glass-frost);
+  border-color: var(--glass-line);
+}
 .app[data-theme] .modal-footer {
-  background: #111821f5;
+  margin-inline: calc(-1 * var(--card-padding));
+  margin-bottom: calc(-1 * var(--card-padding));
+  padding-inline: var(--card-padding);
+  border-top-color: var(--glass-line);
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-frost);
+  backdrop-filter: var(--glass-frost);
 }
 .app[data-theme] footer {
   color: #c6ced7;
   text-shadow: 0 1px 3px #02060b;
 }
 .app[data-theme] .execution-feedback {
-  background: #100c12a3;
+  background: var(--glass-inlay);
 }
 .app[data-theme] :is(input, textarea)::placeholder {
   color: #acb7c3;
@@ -522,6 +616,7 @@
     .wv-actions > button,
     .wv-settings,
     .plan-actions button,
+    .chips button,
     .modal-footer button,
     button.danger,
     .execution-asset-picker button
@@ -548,6 +643,8 @@
 .app[data-theme]
   :is(
     .nav.active,
+    .chips button.selected,
+    .date-chips .current,
     button.primary,
     button[aria-pressed='true'].selected,
     .segmented button.selected,
@@ -572,6 +669,11 @@
 }
 @media (hover: hover) {
   .app[data-theme]
+    :is(.row-actions, .bp-actions, .chips, .plan-actions, .modal-footer, .toolbar, .journal-actions)
+    button:not(:disabled, .primary, .selected, .text-button):hover {
+    background-color: var(--glass-hover);
+  }
+  .app[data-theme]
     :is(
       .nav,
       button.primary,
@@ -580,7 +682,7 @@
       .wv-choices button,
       .button
     ):not(:disabled):hover {
-    filter: brightness(1.16);
+    filter: brightness(1.12);
     background-color: color-mix(in srgb, var(--theme-accent) 22%, #10202a8a);
   }
 }
@@ -588,9 +690,9 @@
    surface itself so the covers behind it cannot compete with the labels. */
 @media (max-width: 600px) {
   .app[data-theme] .sidebar {
-    background: #080f1ad9;
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
+    background: var(--glass-sheen), #07121de8;
+    -webkit-backdrop-filter: var(--glass-frost);
+    backdrop-filter: var(--glass-frost);
   }
   .app[data-theme] .sidebar > .glass-lens {
     display: none;
@@ -605,8 +707,14 @@
   }
 }
 @media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-frost: none;
+    --glass-overlay: #091420;
+  }
   .app[data-theme] {
     --glass-blur: none;
+    --glass-fill: #111820;
+    --glass-float: #111820;
     --glass-button: #202b36;
   }
   .app[data-theme]::before,
@@ -635,31 +743,12 @@
 .app[data-optics] .glass-lens {
   display: none;
 }
+/* The canvas already resolves the fine edge. Keep the same material
+   when WebGL is unavailable, changing only the blur radius. */
 .app[data-optics] {
   --glass-blur: saturate(112%);
-  --glass-fill: linear-gradient(148deg, #ffffff08, transparent 48%), #080f18a8;
-  --glass-selected:
-    linear-gradient(148deg, #ffffff23, transparent 48%, #ffffff0d),
-    color-mix(in srgb, var(--theme-accent) 20%, #122539b0);
-  --glass-edge:
-    inset 0 1px 0 #ffffff28, inset 1px 0 0 #ffffff0f, inset -1px -1px 0 #bed7ff11, 0 8px 20px #0002;
-}
-.app[data-optics] .gs-host.wv-cover[open],
-.app[data-optics] .wealth {
-  background: linear-gradient(105deg, #07152139, #080e1b30 75%, #050c1533);
-  border-color: #c6e6ff3b;
-  box-shadow:
-    var(--glass-edge),
-    inset 0 -1px 1px #b4ddf61a;
-}
-.app[data-optics] .sidebar {
-  background-color:#050d1670;
-}
-.app[data-optics] :is(.chart-section, .allocation-instrument) {
-  background-color:#070f18bc;
 }
 .app[data-optics] :is(.segmented, .wv-choices) {
-  background-color: #08121c61;
   box-shadow:
     var(--glass-edge),
     inset 0 0 0 1px #cde3ff12;
@@ -679,11 +768,5 @@
     0 3px 10px #0004;
 }
 .app[data-optics] :is(.modal, .toast, .wv-sheet, .wv-full, .gs-tools, .wv-enter) {
-  --glass-blur: blur(12px) saturate(124%);
-}
-@media (max-width: 600px) {
-  .app[data-optics] .sidebar {
-    background-color:#080f1ad9;
-    --glass-blur: blur(16px);
-  }
+  --glass-blur: var(--glass-frost);
 }

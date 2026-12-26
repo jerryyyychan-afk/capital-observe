@@ -1045,13 +1045,13 @@ function Overview({
   );
 }
 const tipStyle = {
-  background: '#191b20',
-  border: '1px solid #383b43',
+  background: 'var(--glass-overlay)',
+  border: '1px solid var(--glass-line)',
   borderRadius: 8,
   color: '#edf2ed',
   fontSize: 'var(--font-caption)',
 };
-const axisTick = { fill: '#8c909b', fontSize: 'var(--font-caption)' };
+const axisTick = { fill: 'var(--muted)', fontSize: 'var(--font-caption)' };
 function Metric({ title, value, note }: { title: string; value: string; note: string }) {
   return (
     <div className="metric">
@@ -1264,7 +1264,7 @@ function AllocationBars({
             }
           >
             <span className="track">
-              <span style={{ width: pct(sums[g] / Math.max(t, 1)), background: groups[g].color }} />
+              <span style={{ width: pct(sums[g] / Math.max(t, 1)) }} />
               <i style={{ left: pct(targets[g] / Math.max(t, 1)) }} />
             </span>
           </DataHint>
@@ -1686,11 +1686,11 @@ function AllocationPage({
         <LongTargets state={state} />
       ) : (
         <div className="two-columns">
-          <section>
+          <section className="panel">
             <Section title="当前持有配置" />
             <AllocationBars state={state} snapshot={s} />
           </section>
-          <section>
+          <section className="panel">
             <Section title="资本预算配置" subtitle="含待部署资金" />
             {budget.invalid && (
               <div className="notice warning">
