@@ -120,6 +120,8 @@ void main(){
   vec2 q=abs(local)-rect.zw*.5+radius;
   vec2 arc=max(q,0.);
   float d=radius-length(arc)-min(max(q.x,q.y),0.);
+  // Convert one raster sample to CSS pixels before any divergent branches.
+  float pixel=length(vec2(dFdx(d),dFdy(d)));
   if(d<0.) discard;
   float blur=optics.x*mix(1.,.55,lens.z);
   float body=smoothstep(0.,2.,blur);
@@ -147,27 +149,29 @@ void main(){
     rgb.r=sampleAt(p+n*spread,level).r;
     rgb.b=sampleAt(p-n*spread,level).b;
   }
-  // Schlick grazing reflection plus the narrow caustic just inside the lip.
-  float view=1.-cosI;
-  float fresnel=.04+.96*view*view*view*view*view;
+  // A single achromatic reflection on the outer lip. Keep its coverage
+  // independent of bevel depth, blur and dispersion. Filter the strip
+  // analytically so a fractional DPR does not break the line at corners.
+  float halfPixel=max(.001,pixel*.5);
+  float width=mix(1.05,.9,lens.z);
+  float outer=smoothstep(-halfPixel,halfPixel,d);
+  float line=1.-smoothstep(width-halfPixel,width+halfPixel,d);
   float facing=dot(n,vec2(-.44,-.898));
   float key=max(facing,0.);
   float fill=max(-facing,0.);
-  float energy=dot(rgb,vec3(.24,.64,.12));
-  float line=1.-smoothstep(.4,2.,d);
-  float band=(d-1.3-depth*.079)/max(1.,depth*.072);
-  vec3 bands=band+vec3(-1.,0.,1.)*optics.w*.88;
-  vec3 focus=1./(1.+bands*bands);
-  float curve=abs(n.x*n.y)*2.;
-  vec3 spec=(line*.46+fresnel*.92+focus*(.16+energy*.72)+rim*rim*.08)
-      *(.12+key*key+.43*fill*fill+.55*curve);
-  rgb+=optics.z*(spec*vec3(.94,.981,1.)+rgb*(1.-rgb)*(.67*rim+.73*focus));
-  // Roll off intense reflections so the texture stays visible through the lip.
-  vec3 excess=max(rgb-.68,0.);
-  rgb=min(rgb,vec3(.68))+.32*excess/(excess+.32);
+  float corner=abs(n.x*n.y)*2.;
+  // Vary reflection along the rim, never across the face. Broad panels
+  // catch the key on the left and a weaker reflection on the lower right.
+  vec2 uv=local/rect.zw;
+  float along=dot(uv,vec2(abs(n.y),abs(n.x)));
+  float falloff=smoothstep(-.42,.42,along);
+  float glint=.12+key*key*mix(1.32,.36,falloff)
+                  +fill*fill*mix(.19,.75,falloff)+.55*corner;
+  float intensity=clamp(optics.z*glint,0.,1.);
+  rgb=mix(rgb,vec3(.96,.99,1.),line*intensity);
   // Blend the clear shoulder into the frosted center without a rectangular seam.
   if(body>0. && edge<1.) rgb=mix(frost(screen,blur),rgb,edge);
-  float alpha=mix(edge,1.,body)*smoothstep(0.,.85,d);
+  float alpha=mix(edge,1.,body)*outer;
   result=vec4(clamp(rgb,0.,1.)*alpha,alpha);
 }`;
 
@@ -251,7 +255,7 @@ function renderer(gl: WebGL2RenderingContext) {
         optics,
         settings.blur,
         settings.refraction * 0.033,
-        settings.light * 0.017,
+        settings.light * 0.014,
         settings.dispersion * 0.01,
       );
       gl.uniformMatrix3fv(uv, false, [
@@ -337,6 +341,7 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
   }
   function applySettings() {
     root.style.setProperty('--glass-radius', settings.blur + 'px');
+    root.style.setProperty('--glass-light', String(settings.light / 100));
     invalidate();
   }
   function change(e: Event) {

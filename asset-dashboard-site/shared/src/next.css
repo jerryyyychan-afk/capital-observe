@@ -759,11 +759,17 @@
    when WebGL is unavailable, changing only the blur radius. */
 .app[data-optics] {
   --glass-blur: none;
+  /* Zero-blur inset strokes preserve the specular line at display
+     resolution even when the WebGL backdrop is downsampled. */
+  --glass-lip:
+    inset 0 1px 0 rgb(247 253 255 / calc(0.06 + 0.56 * var(--glass-light))),
+    inset 1px 0 0 rgb(224 247 255 / calc(0.04 + 0.31 * var(--glass-light))),
+    inset 0 -1px 0 rgb(218 240 255 / calc(0.04 + 0.23 * var(--glass-light))),
+    inset -1px 0 0 rgb(214 238 255 / calc(0.03 + 0.12 * var(--glass-light)));
+  --glass-edge: var(--glass-lip), 0 8px 20px #0002;
 }
 .app[data-optics] :is(.segmented, .wv-choices) {
-  box-shadow:
-    var(--glass-edge),
-    inset 0 0 0 1px #cde3ff12;
+  box-shadow: var(--glass-edge);
 }
 .app[data-optics]
   :is(
@@ -773,11 +779,13 @@
     .wv-choices button[aria-pressed='true']
   ) {
   box-shadow:
-    inset 0 1px 0 #ffffff80,
-    inset 1px 0 1px #ffffff22,
-    inset -1px -1px 1px var(--theme-edge),
-    inset 0 -3px 9px #ffffff10,
+    var(--glass-lip),
     0 3px 10px #0004;
+}
+/* The floating inspector is above the document optics. Its own lip
+   is rendered directly on the element, including while dragging. */
+.app[data-optics] .glass-tuner {
+  border-color: transparent;
 }
 .app[data-optics] :is(.modal, .toast, .wv-sheet, .wv-full, .gs-tools, .wv-enter) {
   --glass-blur: var(--glass-frost);
