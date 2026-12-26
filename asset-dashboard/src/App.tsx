@@ -14,7 +14,6 @@ import {
   GlassBackground,
   GlassSettings,
   GlassLens,
-  useCardLight,
   type DetailRow,
 } from './interactions';
 import React, { useState, useEffect, useRef, useId } from 'react';
@@ -169,7 +168,6 @@ function Dashboard() {
     setTuning(open);
     if (!open) glassButton.current?.focus({ preventScroll: true });
   }
-  const cardLight = useCardLight();
   const hosted = React.useContext(Environment);
   const [state, setState] = useState<State | null>(null),
     [page, setPage] = useState('总览'),
@@ -247,7 +245,7 @@ function Dashboard() {
     setModal('import');
   };
   return (
-    <div className="app dark" data-theme={pageThemes[page]} {...cardLight}>
+    <div className="app dark" data-theme={pageThemes[page]}>
       <GlassBackground />
       <aside className="sidebar" inert={modal !== null}>
         <GlassLens />

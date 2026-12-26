@@ -7,6 +7,7 @@ import {
   glassWindow,
   defaults,
   lightAngle,
+  pointerBeam,
   presets,
   glassMax,
   glassKey,
@@ -114,4 +115,29 @@ test('confirmed V3 calibration is shared by fresh visits and reset, retaining na
   assert.notEqual(glassKey, 'capital.glass.v2');
   assert.equal(savedKey, 'capital.glass.v2.presets');
   assert.deepEqual(presets[0].value, defaults);
+});
+
+test('pointer reflection reaches the nearest rim without illuminating the entire perimeter', () => {
+  for (const [w, h] of [
+    [70, 40],
+    [360, 120],
+    [1440, 390],
+    [190, 780],
+  ]) {
+    const near = pointerBeam(w / 2, 3, w, h)!;
+    const center = pointerBeam(w / 2, h / 2, w, h)!;
+    assert.ok(near.power > center.power && near.power <= 1);
+    assert.ok(near.reach < h - 3 || near.reach < w / 2);
+    assert.ok(center.core >= Math.min(w, h) / 2);
+    assert.ok(center.reach > center.core && center.reach < Math.hypot(w, h) / 2);
+  }
+});
+test('the light follows both axes and rejects off-panel pointer captures', () => {
+  const a = pointerBeam(30, 80, 780, 350)!;
+  const b = pointerBeam(750, 270, 780, 350)!;
+  assert.equal(a.power, b.power);
+  assert.deepEqual([a.x, a.y, b.x, b.y], [30, 80, 750, 270]);
+  assert.equal(pointerBeam(-1, 20, 300, 200), null);
+  assert.equal(pointerBeam(101, 20, 100, 200), null);
+  assert.equal(pointerBeam(0, 0, 0, 0), null);
 });

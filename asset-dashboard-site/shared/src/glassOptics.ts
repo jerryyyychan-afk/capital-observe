@@ -110,6 +110,21 @@ export function readSchemes(): Scheme[] {
     return [];
   }
 }
+// The sharp reflection stays on the closest part of the perimeter, even
+// when the pointer is too far from it for the softer pool of light to reach.
+export function pointerBeam(x: number, y: number, width: number, height: number) {
+  const d = Math.min(x, width - x, y, height - y);
+  if (d < 0 || width <= 0 || height <= 0) return null;
+  const span = Math.min(176, Math.max(width, height) * 0.38);
+  return {
+    x,
+    y,
+    core: Math.hypot(d, span * 0.12),
+    reach: Math.hypot(d, span),
+    power: 0.44 + 0.56 * Math.exp(-d / 125),
+  };
+}
+
 export function lightAngle(input: number, amount: number) {
   return (Math.max(-1, Math.min(1, input)) * Math.sqrt(amount / 100) * Math.PI) / 12;
 }
@@ -470,6 +485,7 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
     root.style.setProperty('--glass-radius', settings.blur + 'px');
     root.style.setProperty('--glass-light', String(settings.light / 100));
     root.style.setProperty('--glass-tint', settings.tint + '%');
+    root.style.setProperty('--glass-motion', String(settings.motion / 100));
     materialDirty = true;
     if (!settings.motion) neutral();
     schedule();
@@ -489,21 +505,60 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
     schedule();
   }
   function neutral() {
+    clearLight();
     origin = undefined;
     target = 0;
     if (reduced.matches || !settings.motion || document.hidden) current = 0;
     navDirty = true;
     schedule();
   }
+  // Keep the overhead key light. The pointer is a second, local source
+  // painted at display resolution without redrawing the WebGL backdrop.
+  let lightFrame = 0;
+  let lit: HTMLElement | null = null;
+  let geometry = new WeakMap<HTMLElement, Surface>();
+  function clearLight() {
+    if (lightFrame) cancelAnimationFrame(lightFrame);
+    lightFrame = 0;
+    if (lit) lit.dataset.lightActive = 'false';
+    lit = null;
+  }
   function pointer(e: PointerEvent) {
+    const target = e.target;
     if (
-      e.pointerType !== 'mouse' ||
-      !w ||
-      !h ||
-      (e.target instanceof Element && e.target.closest('.glass-settings'))
+      (e.pointerType !== 'mouse' && e.pointerType !== 'pen') ||
+      !settings.motion ||
+      reduced.matches ||
+      less.matches ||
+      document.hidden ||
+      !(target instanceof Element) ||
+      !root.contains(target) ||
+      target.closest('.glass-tuner, .modal, .journal-dialog, .wv-full, .wv-sheet')
     )
-      return;
-    aim((e.clientX / w - 0.5) * 1.6 - (e.clientY / h - 0.5) * 0.7);
+      return clearLight();
+    const card = target.closest<HTMLElement>(panels + ', .wv-actions > button, .nav.active');
+    if (lit !== card) clearLight();
+    if (!card) return;
+    lit = card;
+    const { clientX, clientY } = e;
+    if (lightFrame) cancelAnimationFrame(lightFrame);
+    lightFrame = requestAnimationFrame(() => {
+      lightFrame = 0;
+      if (!card.isConnected) return clearLight();
+      // Use the very same rectangles as the glass pass. CSS fallback
+      // still works on browsers without WebGL.
+      const cached = gpu && !dirty && geometry.get(card);
+      const box = cached || card.getBoundingClientRect();
+      const top = cached && !card.closest('.sidebar') ? cached.y - window.scrollY : box.y;
+      const beam = pointerBeam(clientX - box.x, clientY - top, box.width, box.height);
+      if (!beam) return clearLight();
+      card.style.setProperty('--light-x', beam.x + 'px');
+      card.style.setProperty('--light-y', beam.y + 'px');
+      card.style.setProperty('--light-core', beam.core + 'px');
+      card.style.setProperty('--light-reach', beam.reach + 'px');
+      card.style.setProperty('--light-power', String(beam.power));
+      if (card.dataset.lightActive !== 'true') card.dataset.lightActive = 'true';
+    });
   }
   function orient(e: DeviceOrientationEvent) {
     if (e.gamma === null || e.beta === null || !Number.isFinite(e.gamma + e.beta)) return;
@@ -524,6 +579,7 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
     syncTilt();
   }
   function scrollPage() {
+    clearLight();
     if (!gpu || document.hidden) return;
     const y = window.scrollY;
     if (Math.abs(y - lastScroll) > 9 || fast) {
@@ -538,6 +594,7 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
     schedule();
   }
   function resize() {
+    clearLight();
     window.clearTimeout(resizeTimer);
     // Let Safari finish animating its toolbar before reallocating the canvas.
     if (
@@ -568,6 +625,7 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
       invalidate();
   });
   function fallback() {
+    clearLight();
     window.removeEventListener('deviceorientation', orient);
     delete root.dataset.optics;
     loading = undefined;
@@ -652,6 +710,7 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
     }
 
     const targets = new Set<Element>([root]);
+    geometry = new WeakMap();
     surfaces = [];
     navigation = [];
     for (const el of root.querySelectorAll<HTMLElement>(selector)) {
@@ -674,14 +733,16 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
         continue;
       const control = el.matches(controls);
       const geo = lensGeometry(box.width, box.height, parseFloat(css.borderTopLeftRadius) || 0);
-      (pinned ? navigation : surfaces).push({
+      const surface = {
         x: box.left,
         y: box.top + (pinned ? 0 : scroll),
         width: box.width,
         height: box.height,
         control,
         ...geo,
-      });
+      };
+      geometry.set(el, surface);
+      (pinned ? navigation : surfaces).push(surface);
     }
     for (const el of observed)
       if (!targets.has(el)) {
@@ -794,7 +855,9 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
   window.addEventListener(glassKey, change);
   window.addEventListener('scroll', scrollPage, { passive: true });
   window.addEventListener('resize', resize);
-  window.addEventListener('pointermove', pointer);
+  window.addEventListener('pointermove', pointer, { passive: true });
+  window.addEventListener('pointercancel', clearLight);
+  window.addEventListener('pointerdown', clearLight);
   document.addEventListener('pointerleave', neutral);
   window.addEventListener('blur', neutral);
   window.addEventListener(tiltKey, toggleTilt);
@@ -815,6 +878,8 @@ export function mountOptics(canvas: HTMLCanvasElement, fixed: HTMLCanvasElement)
     window.removeEventListener('scroll', scrollPage);
     window.removeEventListener('resize', resize);
     window.removeEventListener('pointermove', pointer);
+    window.removeEventListener('pointercancel', clearLight);
+    window.removeEventListener('pointerdown', clearLight);
     document.removeEventListener('pointerleave', neutral);
     window.removeEventListener('blur', neutral);
     window.removeEventListener(tiltKey, toggleTilt);

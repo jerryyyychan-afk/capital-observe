@@ -384,66 +384,68 @@
   text-shadow: 0 1px 2px #0008;
 }
 
-/* Hover language: a restrained moving reflection, no moving numbers or chart glow. */
+/* Both reflections live on the panel itself. The masked inset stroke only
+   affects the perimeter, leaving the data and the original backdrop intact. */
 :is(
-  .wealth,
-  .metric,
-  .insight,
-  .fire-metrics > div,
-  .panel,
-  .chart-section,
-  .allocation-instrument
+  .wealth, .metric, .insight, .fire-metrics > div, .panel, .chart-section,
+  .allocation-instrument, .holdings-section, .records-table, .bp-card
 ) {
   position: relative;
   isolation: isolate;
 }
-:is(
-  .wealth,
-  .metric,
-  .insight,
-  .fire-metrics > div,
-  .panel,
-  .chart-section,
-  .allocation-instrument
-)::after {
+.wv-actions > button {
+  position: relative;
+}
+.app [data-light-active] {
+  --beam: 0;
+  --pool: 0;
+  --beam-mask: radial-gradient(
+    circle at var(--light-x) var(--light-y),
+    black var(--light-core), transparent var(--light-reach)
+  );
+}
+.app [data-light-active='true'] {
+  --beam: calc(var(--glass-motion) * var(--glass-light) * var(--light-power));
+  --pool: var(--glass-motion);
+}
+.app [data-light-active]:not(.nav)::after,
+.app [data-light-active]:not(.gs-host)::before,
+.app .gs-host.wv-cover[data-light-active] > .gs-header::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
   z-index: 2;
-  opacity: 0;
-  background: radial-gradient(
-    360px circle at var(--light-x, 50%) var(--light-y, 30%),
-    #e0f4ff12,
-    #d5edff04 45%,
-    transparent 72%
-  );
-  box-shadow: inset 0 0 0 1px #e7f4ff28;
   transition: opacity 140ms ease-out;
 }
-:is(.wealth, .metric, .insight, .fire-metrics > div, .panel, .chart-section, .allocation-instrument)[data-light-active='true']::after {
-  opacity: 1;
-}
-:is(
-    .wealth,
-    .metric,
-    .insight,
-    .fire-metrics > div,
-    .panel,
-    .chart-section,
-    .allocation-instrument
-  ):focus-within::after {
-  opacity: 1;
-}
-.fire-metrics > div::after,
-.wealth::after {
+.app [data-light-active]:not(.nav)::after {
   background: radial-gradient(
-    420px ellipse at var(--light-x, 50%) var(--light-y, 30%),
-    #eef9df1c,
-    #d6ecff05 40%,
-    transparent 70%
+    circle 248px at var(--light-x) var(--light-y),
+    rgb(228 247 255 / 16%), color-mix(in srgb, var(--theme-accent) 10%, transparent) 31%,
+    color-mix(in srgb, var(--theme-accent) 3%, transparent) 68%, transparent
   );
+  opacity: var(--pool);
+}
+.app .gs-host.wv-cover > .gs-header {
+  border-radius: inherit;
+}
+.app [data-light-active]:not(.gs-host)::before,
+.app .gs-host.wv-cover[data-light-active] > .gs-header::before {
+  z-index: 3;
+  box-shadow:
+    inset 0 0 0 1.25px #f6fdff,
+    inset 0 0 5px 1px color-mix(in srgb, var(--theme-accent) 66%, transparent),
+    inset 0 0 20px color-mix(in srgb, var(--theme-accent) 32%, transparent);
+  -webkit-mask-image: var(--beam-mask);
+  mask-image: var(--beam-mask);
+  opacity: var(--beam);
+}
+@starting-style {
+  .app [data-light-active='true'] {
+    --beam: 0;
+    --pool: 0;
+  }
 }
 button.data-hint-trigger {
   display: block;
@@ -575,29 +577,19 @@ button.weight-hint {
   border-top: 1px solid #ffffff14;
   color: #a8b4bc;
 }
-@media (prefers-reduced-motion: reduce) {
-  :is(
-    .wealth,
-    .metric,
-    .insight,
-    .fire-metrics > div,
-    .panel,
-    .chart-section,
-    .allocation-instrument
-  )::after {
-    transition: none;
-    background: none;
+/* Keyboard and reduced-motion modes retain a stationary outline. */
+:is(.wealth, .metric, .insight, .fire-metrics > div, .panel, .chart-section, .allocation-instrument):has(:focus-visible) {
+  outline: 1px solid #e7f4ff38;
+  outline-offset: -1px;
+}
+@media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce) {
+  :is(.wealth, .metric, .insight, .fire-metrics > div, .panel, .chart-section, .allocation-instrument):hover {
+    outline: 1px solid #e7f4ff28;
+    outline-offset: -1px;
   }
-  :is(
-      .wealth,
-      .metric,
-      .insight,
-      .fire-metrics > div,
-      .panel,
-      .chart-section,
-      .allocation-instrument
-    ):hover::after {
-    opacity: 1;
+  .app [data-light-active] {
+    --beam: 0;
+    --pool: 0;
   }
 }
 @media (pointer: coarse) {
