@@ -330,9 +330,10 @@
   --glass-frost: blur(18px) saturate(124%);
 }
 .app[data-theme] {
+  position: relative;
   isolation: isolate;
   background: transparent;
-  --glass-blur: var(--glass-frost);
+  --glass-blur: blur(var(--glass-radius, 7px)) saturate(120%);
   --glass-sheen: linear-gradient(145deg, #ffffff0b, transparent 46%, #e0f3ff04);
   --glass-fill: var(--glass-sheen), #07121d87;
   --glass-float: var(--glass-sheen), #07121dc4;
@@ -565,7 +566,7 @@
 .app[data-theme]:has(.journal-dialog[open]) > main {
   filter: blur(9px);
 }
-.app[data-theme]:has(main[inert], .journal-dialog[open]) > .glass-optics {
+.app[data-theme]:has(main[inert], .journal-dialog[open]) :is(.glass-optics, .glass-fixed) {
   filter: blur(9px);
 }
 .app[data-theme] .modal-backdrop,
@@ -690,7 +691,7 @@
    surface itself so the covers behind it cannot compete with the labels. */
 @media (max-width: 600px) {
   .app[data-theme] .sidebar {
-    background: var(--glass-sheen), #07121de8;
+    background: var(--glass-sheen), #07121df8;
     -webkit-backdrop-filter: var(--glass-frost);
     backdrop-filter: var(--glass-frost);
   }
@@ -727,17 +728,28 @@
   }
 }
 
-/* A single transparent edge layer between the fixed texture and the UI. */
-.glass-optics {
-  position: fixed;
+/* The drawing window scrolls with the document, even between JS frames.
+   The fixed navigation has a narrow, separately cached surface. */
+.glass-window,
+.glass-fixed {
+  position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  overflow: clip;
   z-index: -1;
   visibility: hidden;
   pointer-events: none;
 }
-.app[data-optics='on'] .glass-optics {
+.glass-optics {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  display: block;
+}
+.glass-fixed {
+  position: fixed;
+  inset: 0 auto auto 0;
+}
+.app[data-optics='on'] :is(.glass-window, .glass-fixed) {
   visibility: visible;
 }
 .app[data-optics] .glass-lens {
@@ -746,7 +758,7 @@
 /* The canvas already resolves the fine edge. Keep the same material
    when WebGL is unavailable, changing only the blur radius. */
 .app[data-optics] {
-  --glass-blur: saturate(112%);
+  --glass-blur: none;
 }
 .app[data-optics] :is(.segmented, .wv-choices) {
   box-shadow:
@@ -769,4 +781,66 @@
 }
 .app[data-optics] :is(.modal, .toast, .wv-sheet, .wv-full, .gs-tools, .wv-enter) {
   --glass-blur: var(--glass-frost);
+}
+
+.glass-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+.glass-fields label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-1);
+  color: #e0eaf2;
+}
+.glass-fields output {
+  font-variant-numeric: tabular-nums;
+  color: var(--theme-accent);
+}
+.app .glass-fields input[type='range'] {
+  grid-column: 1/-1;
+  appearance: none;
+  box-shadow: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+  background: linear-gradient(90deg, #b6dcf1 var(--amount), #ffffff30 var(--amount)) center / 100%
+    3px no-repeat;
+}
+.glass-fields input::-webkit-slider-thumb {
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #fff, #b3d4e8);
+  box-shadow: 0 1px 5px #0007;
+}
+.glass-settings p {
+  color: var(--muted);
+}
+.glass-reduced,
+.app[data-optics] .glass-basic,
+.app:not([data-optics]) .glass-fields label:not(:first-child) {
+  display: none;
+}
+@media (max-width: 960px) {
+  .glass-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-6);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-settings .glass-fields,
+  .glass-settings .glass-basic,
+  .glass-settings .section-heading :is(button, p) {
+    display: none;
+  }
+  .glass-settings .glass-reduced {
+    display: block;
+  }
 }

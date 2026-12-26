@@ -9,7 +9,14 @@ import { ActiveAccount } from './ActiveAccount';
 import { livingReserve } from './capital-v2';
 import { recognizeScreenshot } from './browser-ocr';
 import { assessDraft } from './draft-validation';
-import { DataHint, GlassBackground, GlassLens, useCardLight, type DetailRow } from './interactions';
+import {
+  DataHint,
+  GlassBackground,
+  GlassSettings,
+  GlassLens,
+  useCardLight,
+  type DetailRow,
+} from './interactions';
 import React, { useState, useEffect, useRef, useId } from 'react';
 import {
   AreaChart,
@@ -2061,6 +2068,7 @@ function DataSettings({
   const restore = useRef<HTMLInputElement>(null);
   return (
     <>
+      <GlassSettings />
       <section className="panel">
         <Section
           title="数据与备份"

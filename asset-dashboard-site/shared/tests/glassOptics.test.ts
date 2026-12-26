@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lensGeometry, backdropUV } from '../src/glassOptics.ts';
+import {
+  lensGeometry,
+  backdropUV,
+  glassValues,
+  glassWindow,
+  defaults,
+} from '../src/glassOptics.ts';
 
 test('optical rims leave the center clear and clamp pill radii', () => {
   for (const [w, h] of [
@@ -35,6 +41,33 @@ test('rim samples stay aligned with the rotated and skewed background in either 
       const y = layer.top + layer.height * (1 - v) + skew * dx;
       const [a, b] = backdropUV(x, y, layer, { a: -1, b: -skew, c: 0, d: -1 });
       assert.ok(Math.abs(a - u) < 1e-6 && Math.abs(b - v) < 1e-6);
+    }
+  }
+});
+
+test('glass preferences support zero, reject corrupt fields and respect slider limits', () => {
+  assert.deepEqual(glassValues(null), defaults);
+  assert.deepEqual(glassValues({ blur: -1, light: Infinity, refraction: 123, dispersion: 0 }), {
+    blur: 0,
+    light: defaults.light,
+    refraction: 100,
+    dispersion: 0,
+  });
+  assert.deepEqual(glassValues({ blur: 100, light: 12.9 }), { ...defaults, blur: 24, light: 13 });
+});
+
+test('scrolling changes texture coordinates without moving the panel in the document', () => {
+  const panelY = 360.25;
+  for (const height of [844, 932, 900]) {
+    let top = NaN;
+    for (const scroll of [0, 0.75, 28, 130.5, 845, 4200.75, 130.25, -52.25, 0]) {
+      const tile = glassWindow(scroll, height, top);
+      if (scroll === 28) assert.equal(tile.top, top);
+      top = tile.top;
+      assert.ok(top <= scroll && top + tile.height >= scroll + height);
+      const local = panelY - top;
+      assert.equal(local + tile.offset, panelY - scroll);
+      assert.equal(local + top, panelY);
     }
   }
 });

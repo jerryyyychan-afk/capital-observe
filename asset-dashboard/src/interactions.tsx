@@ -1,12 +1,80 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LiquiGlass } from '@liqui-design/glass';
-import { mountOptics } from './glassOptics';
+import { mountOptics, readGlass, glassKey, defaults, type Glass } from './glassOptics';
 
 export function GlassBackground() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => mountOptics(canvas.current!), []);
-  return <canvas className="glass-optics" aria-hidden="true" ref={canvas} />;
+  const canvas = useRef<HTMLCanvasElement>(null),
+    fixed = useRef<HTMLCanvasElement>(null);
+  useEffect(() => mountOptics(canvas.current!, fixed.current!), []);
+  return (
+    <>
+      <div className="glass-window" aria-hidden="true">
+        <canvas className="glass-optics" ref={canvas} />
+      </div>
+      <canvas className="glass-fixed" ref={fixed} aria-hidden="true" />
+    </>
+  );
+}
+
+const glassFields = [
+  ['blur', '背景模糊'],
+  ['refraction', '折射强度'],
+  ['light', '边缘高光'],
+  ['dispersion', '边缘色散'],
+] as const;
+
+export function GlassSettings() {
+  const [value, setValue] = useState(defaults);
+  useEffect(() => setValue(readGlass()), []);
+  function update(next: Glass) {
+    setValue(next);
+    window.dispatchEvent(new CustomEvent(glassKey, { detail: next }));
+    try {
+      localStorage.setItem(glassKey, JSON.stringify(next));
+    } catch {
+      /* Private browsing can disallow storage. */
+    }
+  }
+  return (
+    <section className="panel glass-settings" aria-label="玻璃材质">
+      <div className="section-heading">
+        <div>
+          <h2>玻璃材质</h2>
+          <p>实时预览 · 仅保存在此设备</p>
+        </div>
+        <button type="button" onClick={() => update({ ...defaults })}>
+          恢复默认
+        </button>
+      </div>
+      <div className="glass-fields">
+        {glassFields.map(([key, name]) => {
+          const max = key === 'blur' ? 24 : 100;
+          return (
+            <label key={key}>
+              <span>{name}</span>
+              <output aria-hidden="true">
+                {value[key]}
+                {key === 'blur' ? ' px' : '%'}
+              </output>
+              <input
+                aria-label={name}
+                type="range"
+                min={0}
+                max={max}
+                value={value[key]}
+                aria-valuetext={value[key] + (key === 'blur' ? ' 像素' : '%')}
+                style={{ '--amount': (value[key] / max) * 100 + '%' } as React.CSSProperties}
+                onChange={(e) => update({ ...value, [key]: e.currentTarget.valueAsNumber })}
+              />
+            </label>
+          );
+        })}
+      </div>
+      <p className="glass-basic">当前使用基础玻璃，仅支持调整模糊。</p>
+      <p className="glass-reduced">系统已开启减少透明度，玻璃效果已暂停。</p>
+    </section>
+  );
 }
 
 // Liqui supplies an independent fallback if the shared renderer is unavailable.
