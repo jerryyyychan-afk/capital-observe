@@ -1,7 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { tools } from '../server/mcp.ts';
+import { AUDIT_VERSION } from '../src/v2-audit.ts';
 const contract = {
-  schemaVersion: '2.1.0',
+  schemaVersion: AUDIT_VERSION,
   protocolVersions: ['2025-03-26', '2026-07-28'],
   tools,
   legacyDecodedContentSchema: {

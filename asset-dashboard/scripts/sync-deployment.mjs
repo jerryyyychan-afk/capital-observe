@@ -37,6 +37,7 @@ for (const file of [
   'ActiveAccount.tsx',
   'capital-v2.ts',
   'v2-audit.ts',
+  'v3-audit.ts',
   'product-presentation.ts',
   'next.css',
   'interactions.tsx',

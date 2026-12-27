@@ -14,7 +14,9 @@ import {
   type ScenarioRequest,
 } from '../src/v2-audit.ts';
 import { presentation } from '../src/product-presentation.ts';
-import { executionTools, executionError } from './execution-mcp.ts';
+import type { executionSummary } from '../src/execution.ts';
+import { blueprintAudit, vaultAudit, simulateSteps, executionPage } from '../src/v3-audit.ts';
+import { executionTools, executionError, type readExecution } from './execution-mcp.ts';
 type Schema = {
   type?: string | string[];
   properties?: Record<string, Schema>;
@@ -28,6 +30,8 @@ type Schema = {
   format?: string;
   description?: string;
   default?: unknown;
+  minItems?: number;
+  maxItems?: number;
   items?: Schema;
 };
 const object = (properties: Record<string, Schema>, required: string[] = []): Schema => ({
@@ -109,15 +113,91 @@ export const tools: Array<{
   {
     name: 'read_v2_page',
     description:
-      '按页面读取界面文案与补充分析。保留原接口名，部分分析指标仅供 MCP 使用。overview/records/allocation/active/freedom。不是截图或浏览器会话；文案从真实前端源码自动提取。',
+      '按页面读取界面文案与补充分析。保留原接口名，部分分析指标仅供 MCP 使用。overview/records/allocation/execution/active/blueprint/vault/freedom/settings。不是截图或浏览器会话；文案从真实前端源码自动提取。',
     inputSchema: object({ ...base, page: { type: 'string', enum: pages } }, ['page']),
+    outputSchema: envelope,
+    annotations,
+  },
+  {
+    name: 'read_capital_blueprint',
+    description:
+      '只读查询资本蓝图与资产建设计划。默认当前发布版，可按 version_id 选历史版。含目标、分组和分类缺口、里程碑、达标时间估算、当前预算、FIRE 对照。include_history 控制版本列表和按当前/当时蓝图计算的两套趋势。金额为分。',
+    inputSchema: object({
+      ...base,
+      version_id: { type: 'string', maxLength: 128 },
+      include_history: { type: 'boolean', default: true },
+    }),
+    outputSchema: envelope,
+    annotations,
+  },
+  {
+    name: 'read_capital_vault',
+    description:
+      '只读查询私人金库的实持、FIRE 可用范围、分类拆分、历史和目标金库。金额为分，months 为回看月数，0 表示全部。',
+    inputSchema: object({
+      ...base,
+      months: { type: 'integer', enum: [0, 1, 3, 6, 12], default: 0 },
+    }),
+    outputSchema: envelope,
+    annotations,
+  },
+  {
+    name: 'simulate_capital_steps',
+    description:
+      '只读建仓模拟。按顺序试算资金调配、外部投入和涨跌对持仓、蓝图及 FIRE 的影响。不会记账或改动资产。分类 ID 见 read_capital_blueprint 的 selected.items。',
+    inputSchema: object(
+      {
+        as_of: date,
+        steps: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 40,
+          items: object(
+            {
+              from: {
+                type: 'string',
+                maxLength: 100,
+                description: 'external 为外部投入，market 为涨跌，其余填非进取组来源分类 ID',
+              },
+              to: {
+                type: 'string',
+                maxLength: 100,
+                description: '目标分类 ID，资金分配到三类宽基可填 broad',
+              },
+              amount_fen: {
+                type: 'integer',
+                minimum: 1,
+                maximum: 1e13,
+                description: '仅资金步骤必填，人民币分',
+              },
+              change_bps: {
+                type: 'integer',
+                minimum: -10000,
+                maximum: 100000,
+                description: '仅 market 必填，100 为上涨 1%',
+              },
+              added_only: { type: 'boolean', description: '仅 market 可选，只计算新增仓位' },
+              weights: {
+                type: 'array',
+                minItems: 3,
+                maxItems: 3,
+                items: { type: 'integer', minimum: 0, maximum: 1e9 },
+                description: '仅 broad 必填，依次为标普500、纳指100、沪深300的相对权重',
+              },
+            },
+            ['from', 'to'],
+          ),
+        },
+      },
+      ['steps'],
+    ),
     outputSchema: envelope,
     annotations,
   },
   {
     name: 'read_capital_rules',
     description:
-      '读取 MCP 补充分析，包括现金软阈值、资本迁移、实际/规划预算、预留有效性及计算依据。不产生交易建议或执行。',
+      '读取网页实际现金目标、现金上限、远期蓝图目标以及 MCP 补充的现金软阈值、资本迁移、实际/规划预算、预留有效性及计算依据。不产生交易建议或执行。',
     inputSchema: object(base),
     outputSchema: envelope,
     annotations,
@@ -132,8 +212,7 @@ export const tools: Array<{
   },
   {
     name: 'read_fire_dashboard',
-    description:
-      '读取 FIRE 进度和静态生活储备，附带双口径本金、提款覆盖、里程碑和假设等补充分析。',
+    description: '读取 FIRE 进度和静态生活储备，附带双口径本金、提款覆盖、里程碑和假设等补充分析。',
     inputSchema: object(base),
     outputSchema: envelope,
     annotations,
@@ -184,6 +263,7 @@ const groupSchema = readModel({
   CASH: { type: 'number' },
 });
 const capitalSchema = readModel({
+  webAllocation: openObject,
   facts: openObject,
   userSettings: openObject,
   computed: readModel({
@@ -232,6 +312,7 @@ const activeSchema = readModel({
   basis: openObject,
 });
 const fireSchema = readModel({
+  blueprint: openObject,
   facts: openObject,
   userSettings: openObject,
   assumptions: openObject,
@@ -313,11 +394,50 @@ const simulationSchema = readModel({
   }),
   basis: openObject,
 });
+const nullableModel: Schema = { type: ['object', 'null'] };
 const dataSchemas: Record<string, Schema> = {
+  read_capital_blueprint: readModel({
+    status: { type: 'string' },
+    currentVersionId: stringOrNull,
+    selected: nullableModel,
+    versions: { type: 'array', items: openObject },
+    trends: nullableModel,
+    allocation: nullableModel,
+    fire: nullableModel,
+    basis: { type: 'string' },
+  }),
+  read_capital_vault: readModel({
+    snapshotDate: { type: 'string' },
+    months: { type: 'integer' },
+    all: openObject,
+    fireEligible: openObject,
+    target: nullableModel,
+    basis: { type: 'string' },
+  }),
+  simulate_capital_steps: readModel({
+    hypothetical: { type: 'boolean' },
+    persisted: { type: 'boolean' },
+    weightOrder: { type: 'array', items: { type: 'string' } },
+    ...numericalFields([
+      'beforeFen',
+      'afterFen',
+      'externalFen',
+      'movedFen',
+      'marketFen',
+      'cashReplenishmentFen',
+    ]),
+    before: openObject,
+    after: openObject,
+    cashReplenishmentMonths: { type: 'array', items: numberOrNull },
+    projected: openObject,
+    fire: openObject,
+    basis: { type: 'string' },
+  }),
   read_capital_product: readModel({
     catalog: openObject,
     frontEnd: openObject,
     simulationInputSchema: openObject,
+    constructionInputSchema: openObject,
   }),
   read_v2_page: readModel({
     page: { type: 'string', enum: pages },
@@ -366,6 +486,11 @@ export function validateArgs(value: unknown, schema: Schema, path = 'arguments')
       (schema.maxLength != null && value.length > schema.maxLength))
   )
     throw Error(`${path}: 格式无效`);
+  if (
+    Array.isArray(value) &&
+    (value.length < (schema.minItems ?? 0) || value.length > (schema.maxItems ?? Infinity))
+  )
+    throw Error(path + ': 数组长度无效');
   if (Array.isArray(value) && schema.items)
     value.forEach((item, i) => validateArgs(item, schema.items!, `${path}[${i}]`));
   if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -380,11 +505,15 @@ export function validateArgs(value: unknown, schema: Schema, path = 'arguments')
   }
 }
 const pageComponents: Record<Page, string[]> = {
-  overview: ['Overview', 'Metric', 'AllocationOrbit', 'Insight'],
-  records: ['Records', 'Section', 'Waterfall'],
-  allocation: ['AllocationPage', 'AllocationBars', 'Section'],
+  overview: ['Overview', 'Metric', 'AllocationOrbit', 'Insight', 'GameShelf', 'MiniPlan'],
+  records: ['Records', 'Section', 'Waterfall', 'PlanTrend'],
+  allocation: ['AllocationPage', 'AllocationBars', 'Section', 'LongTargets'],
   active: ['ActiveAccount', 'Stat', 'Panel'],
-  freedom: ['Fire', 'LivingReserve', 'ProgressDial', 'Metric'],
+  freedom: ['Fire', 'LivingReserve', 'ProgressDial', 'Metric', 'FirePreview'],
+  blueprint: ['Blueprint', 'Progress', 'Comparison', 'Simulator', 'TargetVault', 'Editor'],
+  vault: ['Vault', 'TargetVault'],
+  execution: ['ExecutionPanel', 'PlanLedger'],
+  settings: ['DataSettings', 'GlassSettings', 'ShelfSettings'],
 };
 function copyFor(page: Page) {
   return {
@@ -407,7 +536,7 @@ function stripNotes(v: unknown): unknown {
   if (v && typeof v === 'object')
     return Object.fromEntries(
       Object.entries(v)
-        .filter(([k]) => k !== 'note')
+        .filter(([k]) => k !== 'note' && k !== 'changeReason' && k !== 'evidence')
         .map(([k, x]) => [k, stripNotes(x)]),
     );
   return v;
@@ -418,6 +547,7 @@ export function executeTool(
   args: Record<string, any>,
   current: Current,
   summary: (s: State) => unknown,
+  journal?: ReturnType<typeof readExecution>,
 ) {
   const tool = tools.find((t) => t.name === name);
   if (!tool) throw Error('Unknown tool');
@@ -506,15 +636,37 @@ export function executeTool(
         sourceHashes: presentation.sourceHashes,
         pages: Object.fromEntries(pages.map((page) => [page, pageComponents[page]])),
       },
+      constructionInputSchema: tools.find((t) => t.name === 'simulate_capital_steps')!.inputSchema,
       simulationInputSchema: tools.find((t) => t.name === 'simulate_fire')!.inputSchema,
     };
-  else if (state) {
+  else if (name === 'read_v2_page' && args.page === 'execution') {
+    if (!journal) throw Error('执行记录未同步：当前运行环境未连接执行账本');
+    data = {
+      page: 'execution',
+      displayState: 'ready',
+      browserSessionState: 'not_observed',
+      data: {
+        ...executionPage(state, journal.entries, journal.revision),
+        days: journal.days.map(({ date, netMinor }) => ({ date, netMinor })),
+      },
+      presentation: copyFor('execution'),
+    };
+  } else if (state) {
     switch (name) {
       case 'read_v2_page':
         data = {
-          ...pageAudit(state, args.page as Page, args.include_notes),
+          ...pageAudit(state, args.page, args.include_notes),
           presentation: copyFor(args.page),
         };
+        break;
+      case 'read_capital_blueprint':
+        data = blueprintAudit(state, args.version_id, args.include_history);
+        break;
+      case 'read_capital_vault':
+        data = vaultAudit(state, args.months);
+        break;
+      case 'simulate_capital_steps':
+        data = simulateSteps(state, args.steps);
         break;
       case 'read_capital_rules':
         data = capitalAudit(state);
@@ -529,7 +681,8 @@ export function executeTool(
         data = simulateAudit(state, args as ScenarioRequest);
     }
   }
-  if (name === 'simulate_fire' && !state) throw Error('没有云端资产记录，无法确定模拟本金。');
+  if ((name === 'simulate_fire' || name === 'simulate_capital_steps') && !state)
+    throw Error('没有云端资产记录，无法确定模拟本金。');
   const result = {
     schemaVersion: AUDIT_VERSION,
     productVersion: catalog.defaultVersion,
@@ -542,7 +695,7 @@ export function executeTool(
     units: {
       facts: 'CNY_fen unless named Yuan or explicitly marked USD',
       usdBalance: 'USD_cent (0.01 USD); supplemental, excluded from asset totals',
-      simulation: 'CNY_yuan',
+      simulation: name === 'simulate_capital_steps' ? 'CNY_fen' : 'CNY_yuan',
       rates: 'decimal_fraction',
       dates: 'YYYY-MM-DD',
       timeZone: 'Asia/Shanghai',
@@ -563,7 +716,9 @@ export async function handleMcp(
     authorize: () => Promise<boolean>;
     read: () => Promise<Current>;
     summary: (s: State) => unknown;
-    execution?: (args: Record<string, any>) => Promise<unknown>;
+    execution?: (
+      args: Record<string, any>,
+    ) => Promise<ReturnType<typeof readExecution> | ReturnType<typeof executionSummary>>;
     writeExecution?: (name: string, args: Record<string, any>) => Promise<unknown>;
   },
 ) {
@@ -636,7 +791,12 @@ export async function handleMcp(
         structuredContent: result,
       });
     }
-    return reply(executeTool(b.params.name, args, await deps.read(), deps.summary));
+    const journal =
+      b.params.name === 'read_v2_page' && args.page === 'execution'
+        ? await deps.execution?.({ to: args.as_of })
+        : undefined;
+    if (journal && !('entries' in journal)) throw Error('执行记录未同步：需要账本明细');
+    return reply(executeTool(b.params.name, args, await deps.read(), deps.summary, journal));
   } catch (e) {
     if (executionTools.some((t) => t.name === b.params?.name)) {
       const error = executionError(e);

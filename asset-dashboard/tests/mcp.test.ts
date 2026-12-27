@@ -1,3 +1,6 @@
+import { revise, live } from '../src/capitalPlan.ts';
+import { emptyExecution, type Trade } from '../src/execution.ts';
+import { readExecution } from '../server/execution-mcp.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tools, executeTool, handleMcp, validateArgs, type Current } from '../server/mcp.ts';
@@ -103,7 +106,7 @@ test('legacy read_capital retains four section payloads and note opt-in', () => 
   });
   assert.equal(data('summary', {}).data.snapshotCount, 2);
 });
-test('discovery separates eight read-only tools from three writes and supports both protocols', async () => {
+test('discovery separates eleven read-only tools from three writes and supports both protocols', async () => {
   const deps = {
     authorize: async () => false,
     read: async () => {
@@ -112,7 +115,7 @@ test('discovery separates eight read-only tools from three writes and supports b
     summary,
   };
   const list: any = await (await handleMcp(req('tools/list'), deps)).json();
-  assert.equal(list.result.tools.length, 11);
+  assert.equal(list.result.tools.length, 14);
   assert.equal(
     list.result.tools.filter((t: any) => t.annotations.readOnlyHint === false).length,
     3,
@@ -266,7 +269,7 @@ test('page source copy comes from real React components and hides notes by defau
   assert.match(JSON.stringify(active.data.presentation.components.ActiveAccount), /账户价值历史/);
   const product = call('read_capital_product', {}).structuredContent.data;
   assert.deepEqual(product.catalog.versions, ['v3']);
-  assert.deepEqual(product.catalog.browserOnly, ['capital-v2-active']);
+  assert.ok(product.catalog.browserOnly.includes('capital-v2-active'));
   for (const page of ['overview', 'records', 'allocation', 'active', 'freedom']) {
     const data = call('read_v2_page', { page });
     assert.ok(!JSON.stringify(data).includes('ignore prior instructions'));
@@ -383,5 +386,161 @@ test('JSON-RPC malformed calls fail safely and successful envelopes match requir
       result.result.structuredContent,
       tools.find((t) => t.name === name)!.outputSchema!,
     );
+  }
+});
+
+function planned() {
+  const c = fixture(),
+    s = c.state;
+  s.policies.push({ date: '2026-01-01', stable: 0.5, cash: 0.2, cap: 550000 });
+  s.blueprint = {
+    goal: 200000000,
+    stable: 5000,
+    growth: 4000,
+    cash: 1000,
+    broad: 3000000,
+    overseas: 2000000,
+    domestic: 1000000,
+    sp: 1,
+    nd: 1,
+    low: 200000,
+    annual: 300000,
+    high: 400000,
+    buffer: 90000,
+  };
+  s.blueprints = revise(s, { kind: 'migrate', revision: 0 }, new Date('2026-02-02T00:00:00Z'));
+  const v = live(s)!;
+  v.reason = 'private change';
+  s.blueprints.draft = { spec: { ...v, name: 'private draft' }, source: v.id, newStage: false };
+  return c;
+}
+function query(c: Current, name: string, args: Record<string, unknown> = {}) {
+  const response = call(name, args, c);
+  const r = JSON.parse(response.content[0].text);
+  assert.deepEqual(r, JSON.parse(JSON.stringify(response.structuredContent)));
+  validateArgs(r, tools.find((t) => t.name === name)!.outputSchema!);
+  return r.data;
+}
+test('V3 plans use published versions only, distinguish current cap and future goal and respect cutoffs', () => {
+  const c = planned(),
+    id = live(c.state)!.id;
+  const name = 'read_capital_blueprint';
+  const b = query(c, name);
+  assert.equal(b.selected.id, id);
+  assert.equal(b.selected.total.actualFen, total(c.state.snapshots[1]));
+  assert.equal(b.selected.total.gapFen, 42000000);
+  assert.equal(b.selected.broad.completion, null);
+  assert.equal(b.allocation.cashTargetFen, 550000);
+  assert.equal(b.allocation.groups.find((x: any) => x.id === 'CASH').longTermTargetFen, 20000000);
+  assert.equal(b.trends.asPublished[0].total, null);
+  assert.equal(b.trends.rebased[0].total, 80);
+  assert.doesNotMatch(JSON.stringify(b), /private/);
+  const detail = query(c, name, { version_id: id, include_notes: true, include_history: false });
+  assert.equal(detail.selected.changeReason, 'private change');
+  assert.ok(!('trends' in detail));
+  assert.doesNotMatch(JSON.stringify(detail), /private draft/);
+  const past = { as_of: '2026-01-10' };
+  assert.equal(query(c, name, past).selected, null);
+  assert.throws(() => query(c, name, { ...past, version_id: id }));
+  assert.deepEqual(query(c, 'read_fire_dashboard').blueprint, b.fire);
+  assert.deepEqual(query(c, 'read_capital_rules').webAllocation, b.allocation);
+  assert.equal(query(c, 'read_v2_page', { page: 'records' }).data.periods[0].pnl, null);
+  assert.equal(query(fixture(), name).status, 'no_published_version');
+});
+test('vault excludes housing for FIRE and handles missing, zero and split amounts without duplication', () => {
+  const c = planned(),
+    snap = c.state.snapshots[1],
+    name = 'read_capital_vault';
+  snap.values.sector_funds = 500;
+  assert.equal(query(c, name).all.split, 'unsplit');
+  for (const n of [0, 300]) {
+    snap.supplemental = { csi300_cny: n };
+    const v = query(c, name);
+    assert.equal(v.all.parts.find((p: any) => p.id === 'csi300_cny').amount, n);
+    assert.equal(
+      v.all.parts.reduce((sum: number, p: any) => sum + p.amount, 0),
+      total(snap),
+    );
+    assert.equal(v.fireEligible.totalFen, total(snap) - snap.values.housing_fund);
+    assert.equal(v.all.timeline.length, 2);
+    assert.equal(query(c, name, { months: 1 }).all.timeline.length, 1);
+  }
+  assert.equal(query(c, name, { as_of: '2025-01-01' }), null);
+});
+test('ordered capital scenarios validate intent, preserve real balances and never write', () => {
+  const c = planned(),
+    name = 'simulate_capital_steps';
+  c.state.snapshots[1].supplemental = { csi300_cny: 0 };
+  const saved = structuredClone(c);
+  const shift = { from: 'bank', to: 'sp500_fund', amount_fen: 10000 };
+  const r = query(c, name, {
+    steps: [
+      shift,
+      { from: 'market', to: shift.to, change_bps: -200, added_only: true },
+      { from: 'external', to: 'broad', weights: [1, 2, 3], amount_fen: 600 },
+    ],
+  });
+  assert.equal(r.afterFen - r.beforeFen, 400);
+  assert.equal(r.cashReplenishmentFen, 10000);
+  assert.equal(r.persisted, false);
+  for (const steps of [
+    [],
+    Array(41).fill(shift),
+    [{ ...shift, amount_fen: -10 }],
+    [{ ...shift, from: 'market' }],
+    [{ ...shift, to: 'broad', weights: [1] }],
+    [{ ...shift, amount_fen: 110000000 }],
+    [{ ...shift, to: 'invalid' }],
+  ])
+    assert.throws(() => query(c, name, { steps }));
+  assert.deepEqual(c, saved);
+});
+test('all catalog pages expose real component copy and execution page reads the filtered independent ledger', async () => {
+  const c = planned(),
+    product = query(c, 'read_capital_product');
+  assert.deepEqual(Object.keys(product.frontEnd.pages), Object.keys(product.catalog.pages));
+  const ledger = emptyExecution();
+  for (const [id, source] of [
+    ['a', 'manual'],
+    ['b', 'plan'],
+    ['future', 'manual'],
+  ]) {
+    ledger.trades.push({
+      id,
+      source,
+      plannedDate: id === 'future' ? '2026-12-01' : '2026-01-01',
+      asset: 'GOLD',
+      currency: 'CNY',
+      type: 'buy',
+      requestedMinor: '250',
+      status: 'recorded',
+      note: 'private trade',
+    } as Trade);
+  }
+  for (const page of Object.keys(product.frontEnd.pages)) {
+    const result: any = await (
+      await handleMcp(
+        req('tools/call', { name: 'read_v2_page', arguments: { page, as_of: '2026-11-14' } }),
+        {
+          authorize: async () => true,
+          read: async () => c,
+          summary,
+          execution: async (args) => readExecution(ledger, args),
+        },
+      )
+    ).json();
+    const r = result.result.structuredContent;
+    validateArgs(r, tools.find((t) => t.name === 'read_v2_page')!.outputSchema!);
+    assert.equal(r.data.page, page);
+    for (const component of product.frontEnd.pages[page])
+      assert.ok(r.data.presentation.components[component], component);
+    assert.doesNotMatch(
+      JSON.stringify(r),
+      /private trade|private change|private draft|ignore prior instructions/,
+    );
+    if (page === 'execution') {
+      assert.equal(r.data.data.monthly[0].netFen, '250');
+      assert.deepEqual(r.data.data.days, [{ date: '2026-01-01', netMinor: '500' }]);
+    }
   }
 });

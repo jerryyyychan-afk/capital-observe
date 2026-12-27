@@ -4,7 +4,11 @@ export const presentation = {
     "src/App.tsx": "cbcf1b6be0b48b7e5549d14024745098dbb4c9d31296b9b730c1970754de365c",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
     "src/Vault.tsx": "d4f36e97c8863478b2c334d6796b153d46e29c120d98a8dcd3f4478356bac439",
-    "src/Blueprint.tsx": "ba5531e91e0db86b0cfccbf8004107dff1f2a8b46808c59381656bcad24809de"
+    "src/Blueprint.tsx": "ba5531e91e0db86b0cfccbf8004107dff1f2a8b46808c59381656bcad24809de",
+    "src/PlanLinks.tsx": "73fed60725522278217c13d64dba8b2d5c025ef09abb75336cdb056711a1da93",
+    "src/ExecutionPanel.tsx": "e6372df9be6fb44e825071d254a61e2e253c4fabb07a827bf1ab73c92ce3df07",
+    "src/interactions.tsx": "af4adf93ef6203cd76c69b995569971b2c160c410975b611873fbc6630bd763f",
+    "src/GameShelf.tsx": "108cc8c3b7138e1c25884cae296d3eb8a1231bb28255f331a000b5ae95865dcd"
   },
   "components": {
     "module": {
@@ -1294,6 +1298,437 @@ export const presentation = {
         {
           "name": "aria-label",
           "source": "\"规划资产\"",
+          "dynamic": false
+        }
+      ]
+    },
+    "Meter": {
+      "text": [],
+      "attributes": []
+    },
+    "NoPlan": {
+      "text": [
+        "创建首份蓝图"
+      ],
+      "attributes": []
+    },
+    "MiniPlan": {
+      "text": [],
+      "attributes": []
+    },
+    "LongTargets": {
+      "text": [
+        "前往蓝图编辑",
+        "· 人民币元 · 远期目标独立于当前预算"
+      ],
+      "attributes": []
+    },
+    "PlanTrend": {
+      "text": [
+        "建设进度趋势",
+        "· 完成度 %",
+        "·",
+        "% · 实际总额",
+        "·",
+        "此口径暂无可计算快照。",
+        "无生效版本、缺少单点目标或无法拆分时留空。目标变动也会改变完成度。"
+      ],
+      "attributes": [
+        {
+          "name": "label",
+          "source": "\"历史口径\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"完成度指标\"",
+          "dynamic": false
+        },
+        {
+          "name": "title",
+          "source": "{c.reason}",
+          "dynamic": true
+        }
+      ]
+    },
+    "FirePreview": {
+      "text": [
+        "蓝图达成后",
+        "查看蓝图",
+        "蓝图达成后",
+        "查看资本蓝图",
+        "· 采用",
+        "的 FIRE 参数",
+        "指标",
+        "当前",
+        "蓝图达成后",
+        "年支出覆盖率按总资产计算，FIRE 完成度按可投资资产计算。两者均按情景提取率与年支出折算，预期收益单列。",
+        "当前缺项 ·",
+        "规划情景缺项 ·",
+        "。无法确定的指标留空。"
+      ],
+      "attributes": []
+    },
+    "PlanLedger": {
+      "text": [
+        "月度净投入 ·",
+        "资产",
+        "净投入",
+        "占远期目标",
+        "¥",
+        "已确认人民币记录覆盖",
+        "，缺失月份不推断为零。买入减卖出，持仓完成度以快照为准。",
+        "没有已确认的人民币记录，历史覆盖区间未知。"
+      ],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "\"投入月份\"",
+          "dynamic": false
+        }
+      ]
+    },
+    "NetAmount": {
+      "text": [
+        "—"
+      ],
+      "attributes": [
+        {
+          "name": "title",
+          "source": "{`买入 ¥${money(buyMinor)}，卖出 ¥${money(sellMinor)}；净额 = 买入 − 卖出`}",
+          "dynamic": true
+        }
+      ]
+    },
+    "Window": {
+      "text": [],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "{title}",
+          "dynamic": true
+        },
+        {
+          "name": "aria-label",
+          "source": "\"关闭窗口\"",
+          "dynamic": false
+        }
+      ]
+    },
+    "AssetPicker": {
+      "text": [],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "\"分类\"",
+          "dynamic": false
+        }
+      ]
+    },
+    "ExecutionPanel": {
+      "text": [
+        "记一笔",
+        "新建定投计划",
+        "管理定投计划",
+        "记录日期",
+        "当日净额",
+        "操作",
+        "笔旧记录未计入",
+        "·",
+        "笔",
+        "·",
+        "编辑",
+        "删除",
+        "金额（人民币元）",
+        "日期",
+        "取消",
+        "保存后按频率自动记账；开始日期早于今天时，会补齐这段时间的记录。",
+        "每次金额（人民币元）",
+        "频率",
+        "开始日期",
+        "结束日期（可不填）",
+        "国内放假调休日历已核对至",
+        "，超出覆盖年份的日期暂停自动记账。",
+        "取消",
+        "新建计划",
+        "还没有定投计划",
+        "已结束的计划（",
+        "）",
+        "自动记账规则",
+        "买入记录按计划自动生成，可在记录明细中修改或删除。",
+        "周一至周五跳过国内节假日，周末调休也不记账。",
+        "按周或按月定投，遇国内休息日或当月无对应日期时跳过，不补扣。",
+        "国内放假调休日历截至",
+        "。"
+      ],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "\"搜索记录日期\"",
+          "dynamic": false
+        },
+        {
+          "name": "placeholder",
+          "source": "\"搜索日期\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "{`${d.date} 明细，${d.entries.length} 笔`}",
+          "dynamic": true
+        },
+        {
+          "name": "title",
+          "source": "{entry.id ? '编辑记录' : '记一笔'}",
+          "dynamic": true
+        },
+        {
+          "name": "aria-label",
+          "source": "\"买入或卖出\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"金额（人民币元）\"",
+          "dynamic": false
+        },
+        {
+          "name": "title",
+          "source": "{plan.id ? '编辑定投计划' : '新建定投计划'}",
+          "dynamic": true
+        },
+        {
+          "name": "title",
+          "source": "\"管理定投计划\"",
+          "dynamic": false
+        }
+      ]
+    },
+    "read": {
+      "text": [],
+      "attributes": []
+    },
+    "command": {
+      "text": [],
+      "attributes": []
+    },
+    "close": {
+      "text": [],
+      "attributes": []
+    },
+    "newEntry": {
+      "text": [],
+      "attributes": []
+    },
+    "edit": {
+      "text": [],
+      "attributes": []
+    },
+    "renderPlan": {
+      "text": [
+        "每次",
+        "自动记账自",
+        "外币旧计划不自动换算，请新建人民币计划。",
+        "编辑",
+        "结束"
+      ],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "{`${names[account.asset]}，${amount}，${status}，${v.startDate} 起`}",
+          "dynamic": true
+        }
+      ]
+    },
+    "GlassBackground": {
+      "text": [],
+      "attributes": []
+    },
+    "preview": {
+      "text": [],
+      "attributes": []
+    },
+    "TiltControl": {
+      "text": [],
+      "attributes": []
+    },
+    "toggle": {
+      "text": [],
+      "attributes": []
+    },
+    "GlassSettings": {
+      "text": [
+        "玻璃材质",
+        "实时预览 · 仅保存在此设备",
+        "恢复默认",
+        "系统已开启减少动态效果",
+        "确认保存",
+        "取消",
+        "自定义",
+        "保存方案",
+        "当前使用基础玻璃，仅支持调整模糊。",
+        "系统已开启减少透明度，玻璃效果已暂停。"
+      ],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "\"玻璃材质\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"关闭调节面板\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"调节分组\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "{name}",
+          "dynamic": true
+        },
+        {
+          "name": "aria-label",
+          "source": "\"方案名称\"",
+          "dynamic": false
+        },
+        {
+          "name": "placeholder",
+          "source": "\"方案名称\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"玻璃方案\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"预设\"",
+          "dynamic": false
+        },
+        {
+          "name": "label",
+          "source": "\"我的方案\"",
+          "dynamic": false
+        },
+        {
+          "name": "title",
+          "source": "\"对比打开面板时的参数\"",
+          "dynamic": false
+        }
+      ]
+    },
+    "escape": {
+      "text": [],
+      "attributes": []
+    },
+    "move": {
+      "text": [],
+      "attributes": []
+    },
+    "GlassLens": {
+      "text": [],
+      "attributes": []
+    },
+    "DataHint": {
+      "text": [],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "{`${label}，查看详情`}",
+          "dynamic": true
+        }
+      ]
+    },
+    "readAverage": {
+      "text": [],
+      "attributes": []
+    },
+    "ShelfSettings": {
+      "text": [
+        "数字收藏库",
+        "假设游戏均价（元）",
+        "保存均价"
+      ],
+      "attributes": []
+    },
+    "Quote": {
+      "text": [
+        "−",
+        "%"
+      ],
+      "attributes": []
+    },
+    "GameShelf": {
+      "text": [
+        "Steam · 国区",
+        "封面未能加载 · 重试",
+        "正在加载游戏封面…",
+        "数字收藏库",
+        "相当于",
+        "款 Steam 游戏",
+        "总资产",
+        "≈",
+        "款游戏",
+        "本期",
+        "款游戏",
+        "按 ¥",
+        "/ 款换算",
+        "资产分析"
+      ],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "{current.name + '，在新标签页打开 Steam 商店'}",
+          "dynamic": true
+        },
+        {
+          "name": "aria-label",
+          "source": "\"数字收藏库\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "{`Steam 游戏封面，${current?.name ?? ''}，左右键浏览，空格暂停或继续，${full ? '回车打开商店' : '回车固定，Tab 前往商店链接，Esc 退出'}`}",
+          "dynamic": true
+        },
+        {
+          "name": "title",
+          "source": "{'按每款游戏 ' + average / 100 + ' 元的假设均价换算。'}",
+          "dynamic": true
+        },
+        {
+          "name": "aria-label",
+          "source": "\"返回资产总览\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"上一款\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "{paused ? '继续推进' : '暂停推进'}",
+          "dynamic": true
+        },
+        {
+          "name": "aria-label",
+          "source": "\"下一款\"",
+          "dynamic": false
+        },
+        {
+          "name": "title",
+          "source": "\"展开数字收藏库\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"展开数字收藏库\"",
           "dynamic": false
         }
       ]
