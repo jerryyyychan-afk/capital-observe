@@ -8,6 +8,7 @@ import {
   append,
   validClose,
   seed,
+  seedHistory,
 } from "../../../lib/portfolio";
 import { type Quote, type Event, abroad } from "../../../shared/src/positions.ts";
 export const dynamic = "force-dynamic";
@@ -73,6 +74,7 @@ export async function POST(req: Request) {
     )
       await seed();
     if (events.length) await append(events, b.batch);
+    else await seedHistory(b.batch);
     const r = await report(await combined(), true);
     return json({ ok: true, version: r.marketVersion });
   } catch {

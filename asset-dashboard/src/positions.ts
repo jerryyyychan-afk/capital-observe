@@ -37,7 +37,16 @@ export type Adjustment = {
   buyId?: string;
   fraction?: number;
 };
+// A dated comparison, independent of the opening principal and the trading ledger.
+export type CostReference = {
+  asset: Instrument;
+  date: string;
+  start: string;
+  scenario: Record<string, number>;
+  fxSources: Record<string, string>;
+};
 export type Event = (
+  | { kind: 'reference'; value: CostReference }
   | { kind: 'quote'; value: Quote }
   | { kind: 'anchor'; value: Anchor }
   | { kind: 'adjustment'; value: Adjustment }
@@ -55,6 +64,10 @@ export type DayRow = {
   autoFen: number;
   sellFen: number;
   transferFen: number;
+  transferOutFen?: number;
+  fixedFxCost?: number;
+  scenarioOnlyFixedFxCost?: number;
+  fxSource?: string;
   status: string;
   source: string;
   fx?: number;
@@ -75,6 +88,22 @@ export function validateEvent(e: Event, today: string) {
   if (!q || !instruments.includes(q.asset) || !validDate(q.date) || q.date > today)
     throw Error('标的或日期无效');
   const positive = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n > 0 && n < 1e12;
+  if (e.kind === 'reference') {
+    const r = e.value;
+    if (
+      !abroad(r.asset) ||
+      !validDate(r.start) ||
+      r.start > r.date ||
+      Object.entries(r.scenario).some(
+        ([day, cost]) => !validDate(day) || day >= r.start || !positive(cost),
+      ) ||
+      Object.entries(r.fxSources).some(
+        ([day, url]) => !validDate(day) || day > r.date || !url.startsWith('https://'),
+      )
+    )
+      throw Error('区间核对数据无效');
+    return;
+  }
   if (e.kind === 'adjustment') {
     if (
       !e.value.sellId ||
@@ -130,6 +159,9 @@ export function position(
   }
   const opening = [...anchors.keys()].sort()[0],
     us = abroad(asset);
+  const ref = data.findLast((e) => e.kind === 'reference');
+  const reference = ref?.kind === 'reference' ? ref.value : undefined;
+  const baseQuote = reference && anchors.get(reference.date)?.value;
   const list = ordered(trades, end).filter((t) => t.asset === asset);
   const paired = new Set<string>();
   for (const a of adjustments.values()) {
@@ -175,7 +207,8 @@ export function position(
     const quote = a ?? market;
     const price = quote && !quote.closed ? quote.price : null;
     const key = JSON.stringify([
-      5,
+      6,
+      ref?.version,
       d,
       opening,
       anchor?.version,
@@ -235,6 +268,7 @@ export function position(
     for (const t of tx) {
       const n = amount(t);
       if (paired.has(t.id)) {
+        if (t.type === 'sell') row.transferOutFen = (row.transferOutFen ?? 0) + n;
         if (t.type === 'buy') {
           const from = list.find((x) => adjustments.get(x.id)?.buyId === t.id && paired.has(x.id))!;
           row.transferFen += Math.min(n, amount(from));
@@ -330,7 +364,9 @@ export function position(
     for (let i = firstAnchor - 1; i >= 0; i--) {
       const r = rows[i],
         next = rows[i + 1];
-      if (next.sellFen || (next.buyFen && (!next.market || (us && !next.fx)))) ok = false;
+      // A transfer proves the cash carried over, not the units held in the old channel.
+      if (next.transferFen || next.sellFen || (next.buyFen && (!next.market || (us && !next.fx))))
+        ok = false;
       if (ok && next.buyFen) {
         capital -= next.buyFen / 100;
         qty -= next.buyFen / 100 / (next.market! * (us ? next.fx! : 1));
@@ -343,7 +379,7 @@ export function position(
             basis: null,
             qty: null,
             unitCostCny: null,
-            status: '历史未还原',
+            status: r.transferOutFen ? '转出待接续' : '历史未还原',
           };
         continue;
       }
@@ -359,6 +395,20 @@ export function position(
         };
     }
   }
+  if (reference && baseQuote?.fx) {
+    for (const [i, row] of rows.entries()) {
+      const fixedFxCost = row.unitCostCny == null ? undefined : row.unitCostCny / baseQuote.fx;
+      const scenarioOnlyFixedFxCost = reference.scenario[row.date];
+      const fxSource =
+        row.fxDate && row.date <= reference.date ? reference.fxSources[row.fxDate] : undefined;
+      if (
+        row.fixedFxCost !== fixedFxCost ||
+        row.scenarioOnlyFixedFxCost !== scenarioOnlyFixedFxCost ||
+        row.fxSource !== fxSource
+      )
+        rows[i] = { ...row, fixedFxCost, scenarioOnlyFixedFxCost, fxSource };
+    }
+  }
   const snap = state.snapshots.filter((s) => s.date <= end).at(-1),
     v = live(state),
     id = categories[asset];
@@ -372,8 +422,26 @@ export function position(
     current?.cost && current.ledgerInitial ? current.cost / current.ledgerInitial - 1 : null;
   const fixedChange =
     current?.unitCostCny && first?.unitCostCny ? current.unitCostCny / first.unitCostCny - 1 : null;
+  const start = reference && rows.find((r) => r.date === reference.start);
+  const referencePeriod =
+    start?.fixedFxCost &&
+    current?.fixedFxCost &&
+    baseQuote?.fx &&
+    current.round === rows.find((r) => r.date === baseQuote.date)?.round
+      ? {
+          start: start.date,
+          endDate: current.date,
+          initialSpot: start.cost,
+          initialFixed: start.fixedFxCost,
+          end: current.fixedFxCost,
+          change: current.fixedFxCost / start.fixedFxCost - 1,
+          fx: baseQuote.fx,
+          fxDate: baseQuote.fxDate,
+        }
+      : null;
   return {
     asset,
+    referencePeriod,
     symbol: symbols[asset],
     currency: us ? 'USD' : 'CNY',
     snapshotDate: snap?.date ?? null,

@@ -21,6 +21,7 @@ export async function POST(req: Request) {
     return json({ error: "需要所有者同源操作" }, 403);
   try {
     const { event, key } = await input(req);
+    if (!["anchor", "adjustment", "quote"].includes(event.kind)) throw Error("不支持的校准类型");
     if (!/^[a-f0-9-]{36}$/.test(key)) throw Error("请求标识无效");
     const b = await combined(),
       q = event.value;

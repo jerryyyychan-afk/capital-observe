@@ -88,12 +88,17 @@ type Data = {
 };
 function History({ p, initial }: { p: Position; initial: number | null }) {
   const [from, start] = useState(''),
-    [to, end] = useState('');
+    [to, end] = useState(''),
+    [compare, showScenario] = useState(false);
+  const ref = p.referencePeriod;
   let cum = 0;
   const rows = p.rows
     .filter((r) => (!from || r.date >= from) && (!to || r.date <= to))
     .map((r) => ({ ...r, cumulative: (cum += r.buyFen) / 100 }));
   const last = rows.at(-1);
+  const firstFixed = rows.find((r) => r.fixedFxCost != null && ref && r.date >= ref.start);
+  const lastFixed = rows.findLast((r) => r.fixedFxCost != null);
+  const transfer = rows.find((r) => r.transferFen > 0);
   return (
     <div className="cost-history">
       <div className="bp-line">
@@ -124,10 +129,47 @@ function History({ p, initial }: { p: Position; initial: number | null }) {
           </button>
         </div>
       </div>
+      {ref && (
+        <>
+          <small>
+            参考汇率 {ref.fx}（{ref.fxDate}）
+            {firstFixed?.fixedFxCost && lastFixed?.fixedFxCost && (
+              <>
+                {' '}
+                · {firstFixed.date} 收盘至 {lastFixed.date} · {number(firstFixed.fixedFxCost)} →{' '}
+                {number(lastFixed.fixedFxCost)} 点 （
+                {pct(lastFixed.fixedFxCost / firstFixed.fixedFxCost - 1)}）
+              </>
+            )}
+          </small>
+          {rows.some((r) => r.scenarioOnlyFixedFxCost != null) && (
+            <label>
+              <input
+                type="checkbox"
+                checked={compare}
+                onChange={(e) => showScenario(e.target.checked)}
+              />{' '}
+              显示早期试算（虚线）
+              <small>
+                {p.asset === 'SP500'
+                  ? '休市日定投仅在试算中顺延至下一交易日。'
+                  : '跨渠道按资金净额试算，转仓前的实际成本未知。'}
+              </small>
+            </label>
+          )}
+        </>
+      )}
+      {transfer && (
+        <small>
+          {transfer.date} · 转入 ¥{number(transfer.transferFen / 100)} · 新增投入 ¥
+          {number(transfer.buyFen / 100)}
+        </small>
+      )}
       <div className="cost-key">
         <span>市场价格</span>
-        <span>个人成本</span>
-        <span>区间累计买入 ¥{number(cum / 100)}</span>
+        <span>{ref ? '当日汇率成本' : '个人成本'}</span>
+        {ref && <span style={{ color: '#cfb9ff' }}>固定汇率成本</span>}
+        <span>区间累计投入 ¥{number(cum / 100)}</span>
       </div>
       {rows.length ? (
         <ResponsiveContainer width="100%" height={255}>
@@ -157,13 +199,23 @@ function History({ p, initial }: { p: Position; initial: number | null }) {
                     <br />
                     行情 {number(r.market)} · 成本 {number(r.cost)}
                     <br />
-                    较初始 {pct(initial && r.cost ? r.cost / initial - 1 : null)}
+                    {ref ? (
+                      <>
+                        固定汇率成本 {number(r.fixedFxCost)}
+                        {compare && r.scenarioOnlyFixedFxCost != null && (
+                          <> · 早期试算 {number(r.scenarioOnlyFixedFxCost)}</>
+                        )}
+                      </>
+                    ) : (
+                      <>较初始 {pct(initial && r.cost ? r.cost / initial - 1 : null)}</>
+                    )}
                     <br />
                     手动 ¥{number(r.manualFen / 100)} · 定投 ¥{number(r.autoFen / 100)}
                     <br />
                     卖出 ¥{number(r.sellFen / 100)} · 转入 ¥{number(r.transferFen / 100)}
                     <br />
-                    累计买入 ¥{number(r.cumulative)}
+                    {!!r.transferOutFen && <>转出 ¥{number(r.transferOutFen / 100)} · </>}累计投入 ¥
+                    {number(r.cumulative)}
                     <br />
                     {r.priceDate} {r.estimatedDate ? '估算计价日' : ''} {r.source}
                     {r.fx && (
@@ -205,6 +257,25 @@ function History({ p, initial }: { p: Position; initial: number | null }) {
               dot={{ r: 3 }}
               isAnimationActive={false}
             />
+            {ref && (
+              <Line
+                yAxisId="price"
+                dataKey="fixedFxCost"
+                stroke="#cfb9ff"
+                dot={false}
+                isAnimationActive={false}
+              />
+            )}
+            {ref && compare && (
+              <Line
+                yAxisId="price"
+                dataKey="scenarioOnlyFixedFxCost"
+                stroke="#cfb9ff"
+                strokeDasharray="4 5"
+                dot={false}
+                isAnimationActive={false}
+              />
+            )}
           </ComposedChart>
         </ResponsiveContainer>
       ) : (
@@ -212,7 +283,7 @@ function History({ p, initial }: { p: Position; initial: number | null }) {
       )}
       <small>
         实心为手动，空心为定投。缺少历史依据处留空。
-        {abroad(p.asset)
+        {!ref && abroad(p.asset)
           ? '固定汇率成本变化 ' + pct(p.fixedChange) + ' · 以首次有效计价为基准'
           : ''}
         {last?.usdGoldCost ? ' · 黄金回本 ' + number(last.usdGoldCost) + ' 美元/盎司' : ''}
@@ -225,9 +296,24 @@ function History({ p, initial }: { p: Position; initial: number | null }) {
           .map((r) => (
             <p key={r.date}>
               {r.date} · {r.status} · 买 ¥{number(r.buyFen / 100)} · 卖 ¥{number(r.sellFen / 100)} ·
+              {!!r.transferOutFen && <> 转出 ¥{number(r.transferOutFen / 100)} · </>}
+              {!!r.transferFen && <> 转入 ¥{number(r.transferFen / 100)} · </>}
               本金 ¥{number(r.basis)} · 等效份额 {r.qty?.toFixed(6) ?? '—'} · 行情{' '}
               {number(r.market)} · 成本 {number(r.cost)} · {r.source}{' '}
               {r.fx && ' 汇率 ' + r.fx + ' ' + r.fxDate}
+              {r.fixedFxCost != null && <> · 固定汇率成本 {number(r.fixedFxCost)}</>}
+              {compare && r.scenarioOnlyFixedFxCost != null && (
+                <> · 试算 {number(r.scenarioOnlyFixedFxCost)}</>
+              )}
+              {r.fxSource && (
+                <>
+                  {' '}
+                  ·{' '}
+                  <a href={r.fxSource} target="_blank" rel="noreferrer">
+                    汇率来源
+                  </a>
+                </>
+              )}
             </p>
           ))}
       </details>
@@ -273,7 +359,7 @@ export function Positions({ revision, trades }: { revision: number; trades: Trad
         <>
           <div className="cost-grid cost-labels">
             <span>长期资产</span>
-            <span>本轮初始</span>
+            <span>成本起点</span>
             <span>当前等效成本</span>
             <span>成本变化</span>
             <span>远期进度</span>
@@ -292,10 +378,28 @@ export function Positions({ revision, trades }: { revision: number; trades: Trad
                     {p.pendingSince ? ' ' + p.pendingSince : ''}
                   </small>
                 </span>
-                <span data-label="初始">{pick(p) == null ? '待还原' : number(pick(p))}</span>
+                <span data-label="起点">
+                  {p.referencePeriod ? (
+                    <>
+                      {number(p.referencePeriod.initialFixed)}
+                      <small>{p.referencePeriod.start} 收盘 · 固定汇率</small>
+                    </>
+                  ) : pick(p) == null ? (
+                    '待还原'
+                  ) : (
+                    number(pick(p))
+                  )}
+                </span>
                 <span data-label="当前">{number(p.cost)}</span>
                 <span data-label="变化">
-                  {pct(!estimate && p.ledgerInitial != null ? p.ledgerChange : p.change)}
+                  {p.referencePeriod ? (
+                    <>
+                      {pct(p.referencePeriod.change)}
+                      <small>区间变化 · 固定汇率</small>
+                    </>
+                  ) : (
+                    pct(!estimate && p.ledgerInitial != null ? p.ledgerChange : p.change)
+                  )}
                 </span>
                 <span data-label="进度">{!p.targetFen ? '未设置' : pct(p.progress)}</span>
               </button>

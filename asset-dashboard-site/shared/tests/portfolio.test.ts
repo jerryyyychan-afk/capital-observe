@@ -196,3 +196,53 @@ test('holiday, missing close, full liquidation, reopening and verified transfer'
   assert.equal(paired.rows.at(-1)?.buyFen, 0);
   assert.throws(() => validateEvent(price(7, 0), d(10)));
 });
+
+test('dated fixed-FX comparison never promotes a pre-transfer scenario to the opening basis', () => {
+  const pair: Event = {
+    kind: 'adjustment',
+    version: 9,
+    recordedAt: 'test',
+    value: { asset: 'SP500', date: d(2), sellId: 'out', buyId: 'in' },
+  };
+  const ref: Event = {
+    kind: 'reference',
+    version: 10,
+    recordedAt: 'test',
+    value: {
+      asset: 'SP500',
+      date: d(3),
+      start: d(2),
+      scenario: { [d(1)]: 95 },
+      fxSources: { [d(2)]: 'https://example.test/fx' },
+    },
+  };
+  validateEvent(ref, d(4));
+  const trades = [
+    trade('out', 60000, { type: 'sell', tradeDate: d(1) }),
+    trade('in', 66000, { tradeDate: d(2) }),
+  ];
+  const quotes = [price(1), price(2, 110, 4)];
+  const before = run(trades, quotes);
+  const events = [...quotes, pair, ref];
+  const p = run(trades, events, before.rows);
+  assert.equal(p.rows[0].transferOutFen, 60000);
+  assert.equal(p.rows[0].cost, null);
+  assert.equal(p.rows[0].fixedFxCost, undefined);
+  assert.equal(p.rows[0].scenarioOnlyFixedFxCost, 95);
+  assert.equal(p.rows[1].transferFen, 60000);
+  assert.equal(p.rows[1].buyFen, 6000);
+  assert.equal(p.rows[1].fxSource, 'https://example.test/fx');
+  assert.equal(p.referencePeriod?.initialSpot, 100);
+  assert.equal(p.referencePeriod?.initialFixed, 80);
+  assert.equal(p.referencePeriod?.change, 0);
+  assert.equal(p.initial, null);
+  assert.equal(p.change, null);
+  assert.deepEqual(run(trades, events, p.rows), p);
+  const future = run(trades, [...events, price(5, 140, 6)], p.rows);
+  assert.equal(future.referencePeriod?.end, 80);
+  assert.equal(future.referencePeriod?.change, 0);
+  assert.notEqual(future.cost, 80);
+  assert.throws(() =>
+    validateEvent({ ...ref, value: { ...ref.value, scenario: { [d(2)]: 20 } } }, d(4)),
+  );
+});

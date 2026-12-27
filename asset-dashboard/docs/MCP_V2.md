@@ -31,6 +31,7 @@
 
 - 预算按查询日的策略和最近快照计算。现金目标封顶，进取为总资产扣除稳健与现金。read_capital_rules 的 budget 列出预留校准、有效余额、交易分摊、快照后已执行及冲突。actualGrowthGap、plannedGrowthGap 正数表示缺口，负数表示超配。流水按 ID 重放，定投、卖出与未确认买入不占手动预留。专属在共享前，指定顺位在默认到期与生效排序前。修订号不一致时重新读取。
 - read_position_costs 支持 as_of、asset 和 include_history。默认返回每项摘要与最后一行，开启历史可获取完整逐日记录。read_config_execution 的 positions 也可用于日报。以 asOf 标示的可靠日期为准，pendingSince 标记缺价起点。初始为空不可推算降幅。实际进度只读取快照和蓝图。买入已包含定投，禁止日报再次叠加。
+- 美股 referencePeriod 为可核对的区间，start 当日收盘为起点，initialSpot 是当日汇率成本，initialFixed、end 和 change 按 fxDate 的固定汇率比较。禁止当作全历史变化。逐日 fixedFxCost 为固定汇率成本，scenarioOnlyFixedFxCost 只用于展示早期假设，fxSource 为汇率出处。已关联转仓的 transferOutFen 和 transferFen 分列，buyFen 只含新增投入，原始成交请查执行账本。
 - 成本使用独立版本化行情与校准事件。所有者在执行页保存新校准或配对。校准日以前仅按可靠行情逆推，缺少依据时留空。交易、汇率或价格修订会使相应日期起的每日缓存失效。生产期初参数由私有配置提供，公开副本不含账户值。撤回错误校准可按历史版本重新保存原值，原流水与历史版本保留。
 - 每日收盘更新使用私有站点服务访问，限市场公开数据，按批次去重，不操作原始交易或快照。非交易日标明休市，无法核实的报价保持缺失。仅所有者可查看成本和预算。
 
