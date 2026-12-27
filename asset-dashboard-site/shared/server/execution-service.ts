@@ -316,6 +316,7 @@ export function applyExecution(
         versionId: planId ? (versionAt(s, planId, day)?.id ?? null) : null,
         eventKey,
         manualOverride: command.action !== 'auto-record',
+        ...{sequence:(previous as (Trade & {sequence?:number})|undefined)?.sequence??current.revision+1},
         evidence: previous?.evidence ?? '',
         ...(previous?.executionConfirmation ? {executionConfirmation: previous.executionConfirmation} : {}),
         calendarStatus: 'unknown',
@@ -764,6 +765,7 @@ export async function executionAPI(
     repo: Repository;
     capital: () => Promise<Capital>;
     synchronize?: boolean;
+    budget?:(s:Execution)=>Promise<unknown>;
   },
 ) {
   const headers = {
@@ -778,6 +780,7 @@ export async function executionAPI(
       const s = deps.synchronize ? await syncRecurring(deps.repo) : await deps.repo.load();
       const u = new URL(req.url);
       if (path === 'journal' || path === 'summary') return json(journalSummary(s));
+      if(path==='state'&&deps.budget)return json({...s,budget:await deps.budget(s)});
       if (path === 'state' || path === 'export.json')
         return new Response(JSON.stringify(s), {
           headers: {

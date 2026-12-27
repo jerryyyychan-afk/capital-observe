@@ -1,4 +1,6 @@
 import { owner, read, json, sameOrigin, input, validate } from '../../../lib/server';
+import {attach,book} from '../../../lib/portfolio';
+import {localToday} from '../../../shared/server/execution-service';
 import { mutate } from '../../../shared/server/mutations';
 import { parseCSV } from '../../../shared/server/import';
 import { expectedRevision, save } from '../../../lib/persistence';
@@ -15,7 +17,8 @@ export async function POST(req:Request, context:{params:Promise<{operation:strin
   if (['ocr','reference'].includes(operation)) return json({error:'请在录入窗口选择截图识别，图片将在浏览器内处理'},422);
   expectedRevision(req.headers.get('if-match'),current.revision);
   if (operation==='restore' && b.version!==1) throw Error('不支持的备份格式');
-  const state=validate(operation==='restore'?b.state:mutate(current.state,operation,b));
+  const ledger=operation==='reservation'?await book().load():undefined;
+  const state=validate(operation==='restore'?b.state:mutate(current.state,operation,b,ledger?(s,snap)=>attach(s,snap,ledger,s.snapshots.at(-1)?.date===snap.date?[localToday(),b.date].sort().at(-1):snap.date):undefined));
   const revision=await save(state,current.revision);
   const response=json({ok:true});response.headers.set('X-Capital-Revision',String(revision));return response;
  } catch(e) {return json({error:e instanceof Error?e.message:'操作失败'},(e as {status?:number}).status??400);}

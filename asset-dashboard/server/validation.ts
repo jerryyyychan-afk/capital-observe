@@ -26,9 +26,11 @@ export function validateReservation(r: any, s: State) {
     !validDate(r.date) ||
     !cents(r.amount) ||
     !s.categories.some((c) => c.id === r.source && c.group === 'CASH') ||
-    !s.categories.some((c) => c.id === r.target && c.group === 'GROWTH')
+    (r.expires != null && (!validDate(r.expires) || r.expires < r.date)) ||
+    (!['us_broad', 'csi300_cny', 'gold'].includes(r.target) &&
+      !s.categories.some((c) => c.id === r.target && c.group === 'GROWTH'))
   )
-    throw new Error('预留记录无效：来源需为现金，目标需为进取资产');
+    throw new Error('预留记录无效：来源需为现金，请检查目标及到期日');
 }
 export function validateSettings(v: any, s: State) {
   if (!validDate(v.date) || !v.value?.returns) throw new Error('设置无效');

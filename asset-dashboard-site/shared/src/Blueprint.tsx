@@ -661,7 +661,7 @@ function Simulator({
         <button onClick={() => apply([])}>重置模拟</button>
       </div>
       <small>
-        按添加顺序计算，离开页面清空。当前现金上限 {cash(policyAt(state, s.date).cap)} · 远期现金{' '}
+        按添加顺序计算，离开页面清空。当前现金上限 {cash(policyAt(state, state.budget?.asOf??s.date).cap)} · 远期现金{' '}
         {cash(target(p, 'CASH')!)}，均不限制转出。
       </small>
       <div className="bp-fields">

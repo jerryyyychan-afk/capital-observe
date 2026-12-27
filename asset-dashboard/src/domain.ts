@@ -1,3 +1,4 @@
+import { budgetAt, targetGroup, type Budget } from './budget.ts';
 export type Group = 'STABLE' | 'GROWTH' | 'CASH';
 export type Category = {
   id: string;
@@ -58,6 +59,9 @@ export type Flow = {
   note: string;
 };
 export type Reservation = {
+  recordedAt?: string;
+  sequence?: number;
+  expires?: string;
   id: string;
   date: string;
   source: string;
@@ -76,6 +80,7 @@ export type Settings = {
 };
 export type Version = { date: string; value: Settings };
 export type State = {
+  budget?: Budget;
   blueprints?: import('./capitalPlan.ts').Book;
   blueprint?: import('./wealth.ts').Plan;
   categories: Category[];
@@ -176,29 +181,30 @@ export function settingsAt(state: State, date: string): Settings | undefined {
 export function allocation(state: State, s: Snapshot, budget = false) {
   const sums = { STABLE: 0, GROWTH: 0, CASH: 0 };
   for (const c of state.categories) sums[c.group] += s.values[c.id] ?? 0;
-  const active = state.reservations.filter((r) => r.date <= s.date);
-  const byId = new Map<string, Reservation>();
-  for (const r of [...active].sort((a, b) => a.date.localeCompare(b.date))) byId.set(r.id, r);
-  const reserved: Record<string, number> = {};
-  for (const r of byId.values()) reserved[r.source] = (reserved[r.source] ?? 0) + r.amount;
-  const invalid = Object.entries(reserved).some(([id, amount]) => amount > (s.values[id] ?? 0));
+  const b = budgetAt(state, s),
+    invalid = b.conflicts.length > 0;
   if (budget && !invalid)
-    for (const r of byId.values()) {
-      const source = state.categories.find((c) => c.id === r.source);
-      const target = state.categories.find((c) => c.id === r.target);
-      if (source && target) {
-        sums[source.group] -= r.amount;
-        sums[target.group] += r.amount;
+    for (const r of b.transfers) {
+      const g = targetGroup(state, r.target);
+      if (g) {
+        sums.CASH -= r.usedFen;
+        sums[g] += r.usedFen;
       }
     }
   const t = total(s),
-    p = policyAt(state, s.date),
+    p = policyAt(state, b.asOf),
     cash = Math.round(Math.min(t * p.cash, p.cap));
   const stable = Math.min(t - cash, Math.round(t * p.stable));
   return {
     sums,
     targets: { STABLE: stable, GROWTH: t - stable - cash, CASH: cash },
-    reserved: [...byId.values()].reduce((a, r) => a + r.amount, 0),
+    reserved: b.remainingFen,
+    pendingFen: b.pendingFen,
+    conflicts: b.conflicts,
+    asOf: b.asOf,
+    snapshotDate: s.date,
+    policyDate: p.date,
+    ledgerRevision: b.ledgerRevision,
     invalid,
   };
 }

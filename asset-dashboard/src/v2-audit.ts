@@ -15,7 +15,7 @@ import {
   vaultAudit,
   recordExtras,
 } from './v3-audit.ts';
-export const AUDIT_VERSION = '2.2.0';
+export const AUDIT_VERSION = '2.3.0';
 export const MODEL_VERSION = 'capital-v2/monthly-1';
 export const pages = [
   'overview',
@@ -57,6 +57,7 @@ export const catalog = {
   },
   browserOnly: ['capital-v2-active', 'glassPreferences', 'customGameAverage', 'unsavedScenarios'],
   queries: {
+    holdings: 'read_position_costs',
     pages: 'read_v2_page',
     blueprint: 'read_capital_blueprint',
     vault: 'read_capital_vault',
@@ -94,8 +95,12 @@ export function capitalAudit(state: State) {
   if (!s) return null;
   return {
     facts: { date: s.date, totalFen: total(s) },
-    userSettings: { policy: policyAt(state, s.date), reservations: state.reservations },
+    userSettings: {
+      policy: policyAt(state, state.budget?.asOf ?? s.date),
+      reservations: state.reservations,
+    },
     webAllocation: budgetComparison(state, s),
+    ...(state.budget ? { budget: state.budget } : {}),
     computed: capitalPlan(state, s),
     basis: {
       source: 'capitalPlan / allocation / policyAt',
@@ -105,7 +110,8 @@ export function capitalAudit(state: State) {
       migration: '不默认卖出稳健资产，不自动建议交易。',
       invalidPlan:
         'invalid=true 时预算图按实际配置展示；plannedAllocation 为实际口径兜底，不得当作有效计划。',
-      growthGap: 'max(0, total × (1-stable-cash) - actual.GROWTH - validGrowthPlan)',
+      growthGap:
+        'max(0, 进取目标 − 规划进取)，进取目标为总资产扣除稳健目标和封顶后的现金目标。正缺口为待配置，负值为超配。',
     },
   };
 }

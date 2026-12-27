@@ -1,3 +1,5 @@
+import {Positions,usage} from './Positions.tsx';
+import type {Budget} from './budget';
 import { type Version, contribution, executionConfirmed, stamp } from './capitalPlan';
 import { PlanLedger } from './PlanLinks';
 import React, { useEffect, useRef, useState } from 'react';
@@ -131,8 +133,8 @@ function AssetPicker({
     </div>
   );
 }
-export function ExecutionPanel({ hosted, version }: { hosted: boolean; version?: Version }) {
-  const [data, setData] = useState<Execution | null>(null),
+export function ExecutionPanel({ hosted, version,onBudget }: { onBudget?:(b:Budget)=>void;hosted: boolean; version?: Version }) {
+  const [data, setData] = useState<(Execution&{budget?:Budget}) | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [message, setMessage] = useState('');
@@ -145,10 +147,10 @@ export function ExecutionPanel({ hosted, version }: { hosted: boolean; version?:
   const retry = useRef<{ body: string; key: string } | null>(null);
   async function read() {
     const r = await fetch('/api/config-execution/state', { cache: 'no-store' });
-    const s = (await r.json()) as Execution & { error?: string };
+    const s = (await r.json()) as Execution & { error?: string;budget?:Budget };
     if (!r.ok) throw Error(s.error || '读取失败');
     setData(s);
-    return s as Execution;
+    if(s.budget)onBudget?.(s.budget);return s;
   }
   useEffect(() => {
     if (!hosted) {
@@ -220,6 +222,7 @@ export function ExecutionPanel({ hosted, version }: { hosted: boolean; version?:
                 ? ' · 本笔投入相当于远期目标的 ' + share + '（' + stamp(version) + '）'
                 : '');
           }
+          if(t&&usage(saved.budget,t.id))receipt.current+=' · '+usage(saved.budget,t.id);
         }
       } catch {
         setError('已保存，详情暂未同步。请刷新查看，无需重复提交。');
@@ -417,6 +420,7 @@ export function ExecutionPanel({ hosted, version }: { hosted: boolean; version?:
         </p>
       )}
       {message && <p role="status">{message}</p>}
+      {data && <Positions revision={data.revision} trades={data.trades}/>}
       {data && <PlanLedger v={version} data={data} />}
       <div className="table-scroll records-table">
         <table className="journal-table">
@@ -487,6 +491,7 @@ export function ExecutionPanel({ hosted, version }: { hosted: boolean; version?:
                                 ? '（旧版未完成记录）'
                                 : ''}
                             </span>
+                            {usage(data?.budget,t.id)&&<details><summary>{usage(data?.budget,t.id)}</summary>{data?.budget?.receipts.find(r=>r.tradeId===t.id)?.uses.map(u=><p key={u.reservationId}>预留 {u.reservationId} · ¥{money(String(u.usedFen))}</p>)}<small>交易 {t.id}</small></details>}
                             <div className="row-actions">
                               <button disabled={busy} onClick={() => edit(t)}>
                                 编辑

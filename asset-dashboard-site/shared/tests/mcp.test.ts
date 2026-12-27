@@ -106,7 +106,7 @@ test('legacy read_capital retains four section payloads and note opt-in', () => 
   });
   assert.equal(data('summary', {}).data.snapshotCount, 2);
 });
-test('discovery separates eleven read-only tools from three writes and supports both protocols', async () => {
+test('discovery separates twelve read-only tools from three writes and supports both protocols', async () => {
   const deps = {
     authorize: async () => false,
     read: async () => {
@@ -115,7 +115,7 @@ test('discovery separates eleven read-only tools from three writes and supports 
     summary,
   };
   const list: any = await (await handleMcp(req('tools/list'), deps)).json();
-  assert.equal(list.result.tools.length, 14);
+  assert.equal(list.result.tools.length, 15);
   assert.equal(
     list.result.tools.filter((t: any) => t.annotations.readOnlyHint === false).length,
     3,

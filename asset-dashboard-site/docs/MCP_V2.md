@@ -1,6 +1,6 @@
-# 资本观察 MCP 增量升级（2.2.0）
+# 资本观察 MCP 增量升级（2.3.0）
 
-2026-11-19：新增三项独立账本写工具及可筛选的 read_config_execution；具体输入、幂等与确认流程见 [日报写入交接](./DAILY_EXECUTION_HANDOFF.md)。下述资产/FIRE 工具保持只读；交易写工具不访问实际资产。工具发现总计14项，其中11项只读，写工具标注 readOnlyHint=false；update/manage 标注 destructiveHint=true。
+2026-11-19：新增三项独立账本写工具及可筛选的 read_config_execution；具体输入、幂等与确认流程见 [日报写入交接](./DAILY_EXECUTION_HANDOFF.md)。下述资产/FIRE 工具保持只读；交易写工具不访问实际资产。工具发现总计15项，其中12项只读，写工具标注 readOnlyHint=false；update/manage 标注 destructiveHint=true。
 
 站点及连接不变：`https://example.invalid/mcp`。保留原 Site ID、App/插件 ID 和 OAuth resource。协议兼容 2025-03-26，并支持 server/discover / 2026-07-28。
 
@@ -27,6 +27,13 @@
 
 `simulate_fire` 输入金额为**人民币元**，利率是**小数**（0.04=4%）。`mode` 为 work/break/lower，months 为 0–720 的整数。年度正常净投入非负，指扣除生活费后的可投资金额，不能用税后工资代替；lower 模式必须提供 `lower_annual_saving_yuan`，可以为负。年开支 >0，0<提款率≤1，-1<回报≤1，保守≤基准≤乐观。未提供的开支/提款率复用生效 FIRE 设置，仍缺失时明确标记模型默认 120000 元/3%；回报默认 2%/4%/6%。所有参数只用于本次计算。
 
+## 预算与持仓成本
+
+- 预算按查询日的策略和最近快照计算。现金目标封顶，进取为总资产扣除稳健与现金。read_capital_rules 的 budget 列出预留校准、有效余额、交易分摊、快照后已执行及冲突。actualGrowthGap、plannedGrowthGap 正数表示缺口，负数表示超配。流水按 ID 重放，定投、卖出与未确认买入不占手动预留。专属在共享前，指定顺位在默认到期与生效排序前。修订号不一致时重新读取。
+- read_position_costs 支持 as_of、asset 和 include_history。默认返回每项摘要与最后一行，开启历史可获取完整逐日记录。read_config_execution 的 positions 也可用于日报。以 asOf 标示的可靠日期为准，pendingSince 标记缺价起点。初始为空不可推算降幅。实际进度只读取快照和蓝图。买入已包含定投，禁止日报再次叠加。
+- 成本使用独立版本化行情与校准事件。所有者在执行页保存新校准或配对。校准日以前仅按可靠行情逆推，缺少依据时留空。交易、汇率或价格修订会使相应日期起的每日缓存失效。生产期初参数由私有配置提供，公开副本不含账户值。撤回错误校准可按历史版本重新保存原值，原流水与历史版本保留。
+- 每日收盘更新使用私有站点服务访问，限市场公开数据，按批次去重，不操作原始交易或快照。非交易日标明休市，无法核实的报价保持缺失。仅所有者可查看成本和预算。
+
 ## V3 页面口径
 
 - `read_capital_blueprint {}` 默认读取最新发布版，按版本 ID 可重算同一批快照。include_history 默认开启，rebased 固定选中版本，asPublished 按每个快照当天有效版本。两套趋势用百分数，单点完成度用小数。正 gapFen 表示欠配，负数表示超配。缺拆分或无单点目标时保留空值。草稿不返回，改版说明需明确开启备注。
@@ -45,7 +52,7 @@
 
 ```ts
 {
- schemaVersion: '2.2.0', productVersion: 'v3', modelVersion: 'capital-v2/monthly-1',
+ schemaVersion: '2.3.0', productVersion: 'v3', modelVersion: 'capital-v2/monthly-1',
  dataDate: string | null, syncedAt: string | null, dataRevision: number | null,
  requestedAsOf: string | null, readOnly: true,
  units: { facts: 'CNY_fen unless named Yuan or explicitly marked USD', usdBalance: 'USD_cent (0.01 USD); supplemental, excluded from asset totals', simulation: 'CNY_yuan', rates: 'decimal_fraction', dates: 'YYYY-MM-DD', timeZone: 'Asia/Shanghai' },
@@ -94,6 +101,6 @@ Sites 发布更新时会重新抓取同一插件的工具列表，无需新建�
 1. 新开一个 ChatGPT 对话，选择已有「资本观察」插件，尝试“检查 FIRE 模拟器”或“分析美股主动账户”。
 2. 若仍只有 read_capital，在插件管理中打开 Plugins → Personal → Created by you → 资本观察，按界面提供的刷新/重新连接入口更新；需要时选择 Connect 并完成同一账户认证。不同客户端的按钮名称可能不同。
 3. 如界面未提供刷新入口，可断开后重新连接**同一个资本观察插件**。保留相同 URL 与账户；不需要删除站点、重建插件或公开站点。
-4. 核对工具列表包含 read_capital_blueprint、read_capital_vault、simulate_capital_steps，并让模型先读取 read_capital_product 确认 schemaVersion=2.2.0。
+4. 核对工具列表包含 read_capital_blueprint、read_capital_vault、simulate_capital_steps，并让模型先读取 read_capital_product 确认 schemaVersion=2.3.0。
 
 连接路径依据已安装 Sites 插件的 site-mcp-server 指南。新会话是否已刷新，须以实际工具列表为准。

@@ -1,4 +1,6 @@
 'use client';
+import {BudgetTrace} from './Positions.tsx';
+import {budgetAt} from './budget';
 import { GameShelf, ShelfSettings } from './GameShelf';
 import { live, checkBook } from './capitalPlan';
 import { MiniPlan, LongTargets, FirePreview, PlanTrend } from './PlanLinks';
@@ -220,6 +222,11 @@ function Dashboard() {
     reload().catch((e) => setToast(e.message));
   }, []);
   useEffect(() => {
+    if(!hosted)return;
+    const refresh=()=>{if(!busy&&!modal&&page!=='配置执行')reload().catch(()=>setToast('最新账本暂未同步'))};
+    window.addEventListener('focus',refresh);return()=>window.removeEventListener('focus',refresh);
+  },[busy,modal,page,hosted]);
+  useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(''), 7000);
     return () => clearTimeout(t);
@@ -353,7 +360,7 @@ function Dashboard() {
             </div>
           )}
           {!hidden && page === '配置执行' && (
-            <ExecutionPanel hosted={hosted} version={state ? live(state) : undefined} />
+            <ExecutionPanel onBudget={budget=>setState(s=>s?{...s,budget}:s)} hosted={hosted} version={state ? live(state) : undefined} />
           )}
           {hidden ? (
             <div className="empty">已隐藏金额和资产视图</div>
@@ -518,7 +525,7 @@ function Overview({ state, latest, prev }: { state: State; latest: Snapshot; pre
     [long, setLong] = useState(false),
     [selected, setSelected] = useState(['cash_management', 'us_stocks', 'gold']),
     [unit, setUnit] = useState(false);
-  const policy = policyAt(state, latest.date);
+  const policy = policyAt(state, state.budget?.asOf??latest.date);
   const t = total(latest),
     delta = prev ? t - total(prev) : null,
     a = allocation(state, latest, budget),
@@ -1611,11 +1618,8 @@ function AllocationPage({
   if (!s) return <div className="empty">先录入一期资产，开始观察配置。</div>;
   const actual = allocation(state, s),
     budget = allocation(state, s, true);
-  const active = new Map<string, Reservation>();
-  for (const r of [...state.reservations]
-    .filter((r) => r.date <= s.date)
-    .sort((a, b) => a.date.localeCompare(b.date)))
-    active.set(r.id, r);
+  const report=budgetAt(state,s);
+  const active=report.lines.filter(l=>!l.expired).map(l=>({...state.reservations.findLast(r=>r.id===l.id)!,amount:l.balanceFen}));
   return (
     <>
       <div className="segmented" role="group" aria-label="目标口径">
@@ -1639,7 +1643,7 @@ function AllocationPage({
             <AllocationBars state={state} snapshot={s} />
           </section>
           <section className="panel">
-            <Section title="资本预算配置" subtitle="含待部署资金" />
+            <Section title="资本预算配置" subtitle={'剩余预留 ¥'+yuan(report.remainingFen)+' · 快照后已执行 ¥'+yuan(report.pendingFen)} />
             {budget.invalid && (
               <div className="notice warning">
                 预留超过余额，请更新预留；当前预算图暂按持有口径显示。
@@ -1650,7 +1654,7 @@ function AllocationPage({
         </div>
       )}
       <section className="panel">
-        <Section title="待部署资金">
+        <Section title="待部署资金" subtitle={'快照 '+s.date+' · 预算截至 '+report.asOf+' · 账本 '+report.ledgerRevision+' · 策略 '+actual.policyDate}>
           <button onClick={onReserve}>
             <Plus size={15} />
             新增预留
@@ -1675,13 +1679,13 @@ function AllocationPage({
                   <tr key={r.id}>
                     <td>{r.date}</td>
                     <td>{state.categories.find((c) => c.id === r.source)?.name}</td>
-                    <td>{state.categories.find((c) => c.id === r.target)?.name}</td>
+                    <td>{r.target==='us_broad'?'美股宽基共享':r.target==='csi300_cny'?'沪深300':state.categories.find((c) => c.id === r.target)?.name}</td>
                     <td>¥{yuan(r.amount)}</td>
                     <td>{r.note}</td>
                     <td>
                       <button
                         onClick={() => {
-                          const date = prompt('核销生效日期（请同时更新买入后的资产余额）', s.date);
+                          const date = prompt('余额校准日期（仅在需要校准时使用）', today());
                           if (!date) return;
                           const amount = prompt(
                             '核销后剩余预留金额（元，全部执行或取消填 0）',
@@ -1699,7 +1703,7 @@ function AllocationPage({
                           }
                         }}
                       >
-                        更新剩余预留
+                        校准剩余预留
                       </button>
                     </td>
                   </tr>
@@ -1707,6 +1711,8 @@ function AllocationPage({
             </tbody>
           </table>
         </div>
+        {report.conflicts.map(c=><p key={c.source} role="alert">{c.source} · {c.reason}，可用 ¥{yuan(c.availableFen)}，需 ¥{yuan(c.neededFen)}</p>)}
+        <BudgetTrace budget={report}/>
         {!actual.reserved && (
           <div className="empty">尚无待部署资金。预留会同时保留来源、投向和生效日期。</div>
         )}
@@ -3050,9 +3056,9 @@ function ReserveModal({
   close: () => void;
   action: Action;
 }) {
-  const [date, setDate] = useState(state.snapshots.at(-1)?.date ?? today()),
+  const [date, setDate] = useState(today()),
     [source, setSource] = useState(state.categories.find((c) => c.group === 'CASH')?.id ?? ''),
-    [target, setTarget] = useState('sp500_fund'),
+    [target, setTarget] = useState('sp500_fund'),[expires,setExpires]=useState(''),
     [amount, setAmount] = useState(''),
     [note, setNote] = useState(''),
     [error, setError] = useState(''),
@@ -3064,7 +3070,7 @@ function ReserveModal({
           e.preventDefault();
           setBusy(true);
           try {
-            if (await action('reservation', { date, source, target, amount: money(amount), note }))
+            if (await action('reservation', { date, source, target, expires,amount: money(amount), note }))
               close();
           } catch (e) {
             setError((e as Error).message);
@@ -3097,6 +3103,7 @@ function ReserveModal({
           <label>
             计划投向
             <select value={target} onChange={(e) => setTarget(e.target.value)}>
+              <option value="us_broad">美股宽基共享（标普与纳指）</option><option value="csi300_cny">沪深300</option><option value="gold">黄金</option>
               {state.categories
                 .filter((c) => c.group === 'GROWTH')
                 .map((c) => (
@@ -3108,11 +3115,14 @@ function ReserveModal({
           </label>
         </div>
         <label>
+          到期日期（可选）<input type="date" min={date} value={expires} onChange={e=>setExpires(e.target.value)}/>
+        </label>
+        <label>
           计划备注
           <textarea value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
         <div className="notice">
-          预留仍属于实际现金。买入后请更新资产余额，并在配置页面更新剩余预留。
+          确认手动买入后自动扣减对应预留。定投不占用，卖出不恢复。
         </div>
         {error && <div className="notice warning">{error}</div>}
         <div className="modal-footer">

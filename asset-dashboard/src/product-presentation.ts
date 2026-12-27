@@ -1,14 +1,15 @@
 // Generated from actual frontend source; run scripts/generate-product-presentation.mjs.
 export const presentation = {
   "sourceHashes": {
-    "src/App.tsx": "cbcf1b6be0b48b7e5549d14024745098dbb4c9d31296b9b730c1970754de365c",
+    "src/App.tsx": "0f90639a6a6c21d8b5aeea374135ae55cb89f29640a7964993d716c0e83aa683",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
     "src/Vault.tsx": "d4f36e97c8863478b2c334d6796b153d46e29c120d98a8dcd3f4478356bac439",
-    "src/Blueprint.tsx": "ba5531e91e0db86b0cfccbf8004107dff1f2a8b46808c59381656bcad24809de",
+    "src/Blueprint.tsx": "046d2c79c510af5579b0d993e4ebe7af79f3cb9a6ae559befb216e81f4d0ce93",
     "src/PlanLinks.tsx": "73fed60725522278217c13d64dba8b2d5c025ef09abb75336cdb056711a1da93",
-    "src/ExecutionPanel.tsx": "e6372df9be6fb44e825071d254a61e2e253c4fabb07a827bf1ab73c92ce3df07",
+    "src/ExecutionPanel.tsx": "57e577906735c5385379525dc8a3426d9d8dfa9a3d6129c65898828b7fae1527",
+    "src/Positions.tsx": "bf7e96254014d324a755825db2ab301ca1d2455dc5f1360730a2c45e7fb73c8b",
     "src/interactions.tsx": "af4adf93ef6203cd76c69b995569971b2c160c410975b611873fbc6630bd763f",
-    "src/GameShelf.tsx": "108cc8c3b7138e1c25884cae296d3eb8a1231bb28255f331a000b5ae95865dcd"
+    "src/GameShelf.tsx": "434757ebb7264a750b647b0163db90bf73d0e52534f114040ff66819f26015ab"
   },
   "components": {
     "module": {
@@ -410,7 +411,10 @@ export const presentation = {
         "当前预留",
         "备注",
         "¥",
-        "更新剩余预留",
+        "校准剩余预留",
+        "·",
+        "，可用 ¥",
+        "，需 ¥",
         "尚无待部署资金。预留会同时保留来源、投向和生效日期。",
         "资产",
         "管理分组",
@@ -435,13 +439,18 @@ export const presentation = {
         },
         {
           "name": "subtitle",
-          "source": "\"含待部署资金\"",
-          "dynamic": false
+          "source": "{'剩余预留 ¥'+yuan(report.remainingFen)+' · 快照后已执行 ¥'+yuan(report.pendingFen)}",
+          "dynamic": true
         },
         {
           "name": "title",
           "source": "\"待部署资金\"",
           "dynamic": false
+        },
+        {
+          "name": "subtitle",
+          "source": "{'快照 '+s.date+' · 预算截至 '+report.asOf+' · 账本 '+report.ledgerRevision+' · 策略 '+actual.policyDate}",
+          "dynamic": true
         },
         {
           "name": "title",
@@ -741,8 +750,12 @@ export const presentation = {
         "预留金额（元）",
         "来源",
         "计划投向",
+        "美股宽基共享（标普与纳指）",
+        "沪深300",
+        "黄金",
+        "到期日期（可选）",
         "计划备注",
-        "预留仍属于实际现金。买入后请更新资产余额，并在配置页面更新剩余预留。",
+        "确认手动买入后自动扣减对应预留。定投不占用，卖出不恢复。",
         "保存预留"
       ],
       "attributes": [
@@ -1437,6 +1450,9 @@ export const presentation = {
         "·",
         "笔",
         "·",
+        "预留",
+        "· ¥",
+        "交易",
         "编辑",
         "删除",
         "金额（人民币元）",
@@ -1539,6 +1555,113 @@ export const presentation = {
           "dynamic": true
         }
       ]
+    },
+    "usage": {
+      "text": [],
+      "attributes": []
+    },
+    "BudgetTrace": {
+      "text": [
+        "核查与扣减明细 ·",
+        "笔预留",
+        "·",
+        "·",
+        "·",
+        "→",
+        "¥",
+        "·",
+        "¥",
+        "·",
+        "·",
+        "·",
+        "·"
+      ],
+      "attributes": []
+    },
+    "History": {
+      "text": [
+        "·",
+        "·",
+        "至",
+        "全部",
+        "市场价格",
+        "个人成本",
+        "区间累计买入 ¥",
+        "·",
+        "行情",
+        "· 成本",
+        "较初始",
+        "手动 ¥",
+        "· 定投 ¥",
+        "卖出 ¥",
+        "· 转入 ¥",
+        "累计买入 ¥",
+        "汇率",
+        "·",
+        "所选区间内没有记录",
+        "实心为手动，空心为定投。缺少历史依据处留空。",
+        "逐日计价依据与投入",
+        "·",
+        "· 买 ¥",
+        "· 卖 ¥",
+        "· 本金 ¥",
+        "· 等效份额",
+        "· 行情",
+        "· 成本",
+        "·"
+      ],
+      "attributes": [
+        {
+          "name": "aria-label",
+          "source": "\"区间开始\"",
+          "dynamic": false
+        },
+        {
+          "name": "aria-label",
+          "source": "\"区间结束\"",
+          "dynamic": false
+        }
+      ]
+    },
+    "Positions": {
+      "text": [
+        "持仓成本",
+        "账本",
+        "· 行情",
+        "正在核对持仓成本…",
+        "长期资产",
+        "本轮初始",
+        "当前等效成本",
+        "成本变化",
+        "远期进度",
+        "·",
+        "黄金起点含推算定投",
+        "笔，合计 ¥",
+        "，仅供比较",
+        "指数以点计，黄金以元/克计。等效估计存在跟踪误差。进度按实际快照计算，预留不计入。",
+        "校准与历史版本",
+        "标的",
+        "快照日",
+        "计价日",
+        "剩余本金（元）",
+        "基准收盘价",
+        "美股汇率",
+        "本轮初始（可选）",
+        "保存新校准",
+        "校准卖出比例或关联跨渠道转仓",
+        "卖出记录",
+        "¥",
+        "售出比例（%）",
+        "全额转仓配对",
+        "普通卖出，按比例校准",
+        "¥",
+        "仅确认同标的转仓时配对。转仓本金延续，超出部分计入新增买入。",
+        "保存关联校准",
+        "V",
+        "·",
+        "·"
+      ],
+      "attributes": []
     },
     "GlassBackground": {
       "text": [],

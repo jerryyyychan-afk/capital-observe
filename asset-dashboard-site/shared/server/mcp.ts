@@ -195,9 +195,21 @@ export const tools: Array<{
     annotations,
   },
   {
+    name: 'read_position_costs',
+    description:
+      '只读查询持仓成本和日报。四类资产的市场收盘、等效成本、投入、校准、远期进度及待计价状态。已含交易和定投，切勿再加账本。include_history 默认关闭。',
+    inputSchema: object({
+      as_of: date,
+      asset: { type: 'string', enum: ['CSI300', 'SP500', 'NASDAQ100', 'GOLD'] },
+      include_history: { type: 'boolean', default: false },
+    }),
+    annotations,
+    outputSchema: envelope,
+  },
+  {
     name: 'read_capital_rules',
     description:
-      '读取网页实际现金目标、现金上限、远期蓝图目标以及 MCP 补充的现金软阈值、资本迁移、实际/规划预算、预留有效性及计算依据。不产生交易建议或执行。',
+      '读取已确认手动买入自动扣减明细 budget、快照后执行及剩余预留，含网页实际现金目标、现金上限、远期蓝图目标以及 MCP 补充的现金软阈值、资本迁移、实际/规划预算、预留有效性及计算依据。不产生交易建议或执行。',
     inputSchema: object(base),
     outputSchema: envelope,
     annotations,
@@ -447,6 +459,11 @@ const dataSchemas: Record<string, Schema> = {
     presentation: openObject,
     copy: { type: 'string' },
   }),
+  read_position_costs: readModel({
+    positions: { type: 'array', items: openObject },
+    marketVersion: { type: 'integer' },
+    ledgerRevision: { type: 'integer' },
+  }),
   read_capital_rules: capitalSchema,
   read_active_account: activeSchema,
   read_fire_dashboard: fireSchema,
@@ -512,7 +529,7 @@ const pageComponents: Record<Page, string[]> = {
   freedom: ['Fire', 'LivingReserve', 'ProgressDial', 'Metric', 'FirePreview'],
   blueprint: ['Blueprint', 'Progress', 'Comparison', 'Simulator', 'TargetVault', 'Editor'],
   vault: ['Vault', 'TargetVault'],
-  execution: ['ExecutionPanel', 'PlanLedger'],
+  execution: ['ExecutionPanel', 'PlanLedger', 'Positions', 'History'],
   settings: ['DataSettings', 'GlassSettings', 'ShelfSettings'],
 };
 function copyFor(page: Page) {
@@ -548,6 +565,7 @@ export function executeTool(
   current: Current,
   summary: (s: State) => unknown,
   journal?: ReturnType<typeof readExecution>,
+  positions?: unknown,
 ) {
   const tool = tools.find((t) => t.name === name);
   if (!tool) throw Error('Unknown tool');
@@ -587,6 +605,7 @@ export function executeTool(
           data = {
             settings: s.settings,
             policies: s.policies,
+            ...(s.budget ? { budget: s.budget } : {}),
             reservations: s.reservations.map(({ note, ...r }) =>
               args.include_notes === true ? { ...r, note } : r,
             ),
@@ -639,7 +658,10 @@ export function executeTool(
       constructionInputSchema: tools.find((t) => t.name === 'simulate_capital_steps')!.inputSchema,
       simulationInputSchema: tools.find((t) => t.name === 'simulate_fire')!.inputSchema,
     };
-  else if (name === 'read_v2_page' && args.page === 'execution') {
+  else if (name === 'read_position_costs') {
+    if (!positions) throw Error('持仓成本未同步');
+    data = positions;
+  } else if (name === 'read_v2_page' && args.page === 'execution') {
     if (!journal) throw Error('执行记录未同步：当前运行环境未连接执行账本');
     data = {
       page: 'execution',
@@ -647,6 +669,8 @@ export function executeTool(
       browserSessionState: 'not_observed',
       data: {
         ...executionPage(state, journal.entries, journal.revision),
+        budget: state?.budget,
+        positions,
         days: journal.days.map(({ date, netMinor }) => ({ date, netMinor })),
       },
       presentation: copyFor('execution'),
@@ -714,7 +738,8 @@ export async function handleMcp(
   req: Request,
   deps: {
     authorize: () => Promise<boolean>;
-    read: () => Promise<Current>;
+    read: (end?: string) => Promise<Current>;
+    positions?: (args: Record<string, any>) => Promise<unknown>;
     summary: (s: State) => unknown;
     execution?: (
       args: Record<string, any>,
@@ -796,7 +821,18 @@ export async function handleMcp(
         ? await deps.execution?.({ to: args.as_of })
         : undefined;
     if (journal && !('entries' in journal)) throw Error('执行记录未同步：需要账本明细');
-    return reply(executeTool(b.params.name, args, await deps.read(), deps.summary, journal));
+    const positions =
+      b.params.name === 'read_position_costs' || journal ? await deps.positions?.(args) : undefined;
+    return reply(
+      executeTool(
+        b.params.name,
+        args,
+        await deps.read(b.params.name === 'read_capital' ? undefined : args.as_of),
+        deps.summary,
+        journal,
+        positions,
+      ),
+    );
   } catch (e) {
     if (executionTools.some((t) => t.name === b.params?.name)) {
       const error = executionError(e);

@@ -37,7 +37,7 @@ for (const file of [
   'ActiveAccount.tsx',
   'capital-v2.ts',
   'v2-audit.ts',
-  'v3-audit.ts',
+  'v3-audit.ts','budget.ts','positions.ts','Positions.tsx',
   'product-presentation.ts',
   'next.css',
   'interactions.tsx',
@@ -91,7 +91,7 @@ for (const name of [
   'shelf.test.ts',
   'execution.test.ts',
   'execution-mcp.test.ts',
-  'mcp.test.ts',
+  'mcp.test.ts','portfolio.test.ts',
   'supplemental.test.ts',
 ])
   cpSync(path.join(root, 'tests', name), path.join(target, 'shared/tests', name));

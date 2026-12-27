@@ -82,7 +82,7 @@ function Quote({ appId }: { appId: number }) {
           referrerPolicy: 'no-referrer',
         });
         const value = response.ok ? await response.json() : null;
-        if (!controller.signal.aborted) setPrice(value);
+        if (!controller.signal.aborted) setPrice(value as Price | null);
       } catch {
         if (!controller.signal.aborted) setPrice(null);
       }

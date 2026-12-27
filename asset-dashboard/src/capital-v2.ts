@@ -5,42 +5,28 @@ export const investable = (state: State, s: Snapshot) =>
     .reduce((n, c) => n + (s.values[c.id] ?? 0), 0);
 export function capitalPlan(state: State, s: Snapshot) {
   const actual = allocation(state, s),
-    policy = policyAt(state, s.date);
-  const active = new Map<string, State['reservations'][number]>();
-  for (const r of [...state.reservations]
-    .filter((r) => r.date <= s.date)
-    .sort((a, b) => a.date.localeCompare(b.date)))
-    active.set(r.id, r);
-  const sums: Record<string, number> = {};
-  let planned = 0,
-    growthPlan = 0;
-  for (const r of active.values()) {
-    sums[r.source] = (sums[r.source] ?? 0) + r.amount;
-    if (state.categories.find((c) => c.id === r.source)?.group === 'CASH') {
-      planned += r.amount;
-      if (state.categories.find((c) => c.id === r.target)?.group === 'GROWTH')
-        growthPlan += r.amount;
-    }
-  }
-  const invalid = Object.entries(sums).some(([id, n]) => n > (s.values[id] ?? 0));
-  const excess = Math.max(0, actual.sums.CASH - policy.cap);
-  const targetGrowth = 1 - policy.stable - policy.cash;
+    policy = policyAt(state, actual.asOf),
+    plan = allocation(state, s, true);
+  const planned = actual.reserved,
+    invalid = plan.invalid,
+    excess = Math.max(0, actual.sums.CASH - policy.cap);
+  const actualGrowthGap = actual.targets.GROWTH - actual.sums.GROWTH;
+  const plannedGrowthGap = actual.targets.GROWTH - plan.sums.GROWTH;
   return {
     actual: actual.sums,
     planned,
-    growthPlan,
+    growthPlan: plan.sums.GROWTH - actual.sums.GROWTH,
     invalid,
     excess,
     threshold: policy.cap,
-    unplanned: Math.max(0, actual.sums.CASH - planned),
-    review: Math.max(0, excess - planned),
+    unplanned: plan.sums.CASH,
+    review: Math.max(0, plan.sums.CASH - policy.cap),
     targetStable: policy.stable,
-    targetGrowth,
-    growthGap: Math.max(
-      0,
-      total(s) * targetGrowth - actual.sums.GROWTH - (invalid ? 0 : growthPlan),
-    ),
-    plannedAllocation: allocation(state, s, true).sums,
+    targetGrowth: total(s) ? actual.targets.GROWTH / total(s) : 0,
+    actualGrowthGap,
+    plannedGrowthGap,
+    growthGap: Math.max(0, plannedGrowthGap),
+    plannedAllocation: plan.sums,
   };
 }
 export function accountHistory(state: State) {

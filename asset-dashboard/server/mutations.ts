@@ -9,7 +9,12 @@ import {
 } from './validation.ts';
 
 /** Pure state transitions for the hosted persistence adapter; no filesystem or credentials. */
-export function mutate(current: State, operation: string, b: any): State {
+export function mutate(
+  current: State,
+  operation: string,
+  b: any,
+  project?: (s: State, snap: State['snapshots'][number]) => void,
+): State {
   const state = structuredClone(current);
   switch (operation) {
     case 'blueprint':
@@ -72,17 +77,30 @@ export function mutate(current: State, operation: string, b: any): State {
       ];
       break;
     case 'reservation': {
-      const r = { ...b, id: b.id || crypto.randomUUID() };
+      const r = {
+        date: b.date,
+        source: b.source,
+        target: b.target,
+        amount: b.amount,
+        note: String(b.note ?? ''),
+        expires: b.expires || undefined,
+        id: b.id || crypto.randomUUID(),
+        recordedAt: new Date().toISOString(),
+        sequence: state.reservations.length,
+      };
+      const old = state.reservations.find((x) => x.id === r.id);
+      if (old && (old.source !== r.source || old.target !== r.target))
+        throw Error('已有预留不能更换来源或标的');
       validateReservation(r, state);
-      state.reservations = [
-        ...state.reservations.filter((v) => v.id !== r.id || v.date !== r.date),
-        r,
-      ].sort((a, b) => a.date.localeCompare(b.date));
+      state.reservations = [...state.reservations, r].sort((a, b) => a.date.localeCompare(b.date));
       const latest = state.snapshots.filter((s) => s.date <= r.date).at(-1);
       if (!latest) throw Error('请先保存该日期或之前的资产记录');
       if (
-        allocation(state, { ...latest, date: r.date }).invalid ||
-        state.snapshots.filter((s) => s.date >= r.date).some((s) => allocation(state, s).invalid)
+        [...state.snapshots.filter((s) => s.date >= r.date), latest].some((s) => {
+          project?.(state, s);
+          return allocation(state, project ? s : { ...s, date: s === latest ? r.date : s.date })
+            .invalid;
+        })
       )
         throw Error('预留金额超过对应日期的来源余额');
       break;

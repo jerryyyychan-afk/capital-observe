@@ -99,10 +99,14 @@ function progress(s: State, v: Version, snap?: Snapshot, prior?: Snapshot) {
 export function budgetComparison(s: State, snap: Snapshot, v = live(s)) {
   const held = allocation(s, snap),
     planned = allocation(s, snap, true),
-    p = policyAt(s, snap.date);
+    p = policyAt(s, held.asOf);
   return {
     snapshotDate: snap.date,
     policy: p,
+    asOf: held.asOf,
+    ledgerRevision: held.ledgerRevision,
+    pendingFen: held.pendingFen,
+    conflicts: held.conflicts,
     cashFractionFen: Math.round(total(snap) * p.cash),
     cashCeilingFen: p.cap,
     cashTargetFen: held.targets.CASH,
@@ -118,12 +122,14 @@ export function budgetComparison(s: State, snap: Snapshot, v = live(s)) {
       budgetFen: planned.invalid ? null : planned.sums[g],
       share: ratio(held.sums[g], total(snap)),
       deviationFen: held.sums[g] - held.targets[g],
+      actualGapFen: held.targets[g] - held.sums[g],
+      plannedGapFen: held.targets[g] - planned.sums[g],
       currentTargetFen: held.targets[g],
       longTermTargetFen: v ? target(v, g) : null,
       longTermCompletion: ratio(held.sums[g], v ? target(v, g) : null),
     })),
     basis:
-      '当前现金目标取比例金额和上限的较小值，剩余分配沿用 allocation。蓝图按远期总目标独立分配，未套用当前上限。预留无效时预算留空，页面回退到实持。',
+      '当前现金目标取比例金额和上限的较小值，剩余分配沿用 allocation。蓝图按远期总目标独立分配，未套用当前上限。规划从来源扣除剩余预留及快照后已使用预算，各转入一次。预留无效时预算留空，规划缺口按实持回退。',
   };
 }
 export function planTrends(s: State, v = live(s)) {

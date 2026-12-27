@@ -18,3 +18,13 @@ export const calendarOverrides = sqliteTable('calendar_overrides', {id:text('id'
 export const assetSnapshotLinks = sqliteTable('asset_snapshot_links', {id:text('id').primaryKey(),payload:text('payload').notNull()});
 export const executionCommits = sqliteTable('execution_commits', {revision:integer('revision').primaryKey(),createdAt:text('created_at').notNull()});
 export const executionRequests = sqliteTable('execution_requests', {id:text('id').primaryKey(),hash:text('hash').notNull(),revision:integer('revision').notNull()});
+
+// Append-only reference prices and calibration revisions. The daily cache is replaceable.
+export const costEvents=sqliteTable('cost_events',{
+ version:integer('version').primaryKey({autoIncrement:true}),eventKey:text('event_key').notNull().unique(),
+ day:text('day').notNull(),asset:text('asset').notNull(),kind:text('kind').notNull(),
+ payload:text('payload').notNull(),recordedAt:text('recorded_at').notNull()
+});
+export const costDaily=sqliteTable('cost_daily',{
+ id:text('id').primaryKey(),payload:text('payload').notNull(),ledger:integer('ledger').notNull(),market:integer('market').notNull()
+});

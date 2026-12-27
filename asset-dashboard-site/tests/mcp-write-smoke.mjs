@@ -13,7 +13,7 @@ const capital=async()=>{const r=await fetch(base+'/api/state',{headers:owner});a
 const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date());
 const before=await capital();
 const list=(await rpc('tools/list')).body.result.tools;
-assert.equal(list.length,14);
+assert.equal(list.length,15);
 for(const name of ['read_config_execution','create_execution_entry','manage_recurring_plan'])assert(list.find(t=>t.name===name).inputSchema.properties.asset.enum.includes('DIVIDEND'));
 assert(list.find(t=>t.name==='update_execution_entry').inputSchema.properties.changes.properties.asset.enum.includes('DIVIDEND'));
 for(const name of ['create_execution_entry','update_execution_entry','manage_recurring_plan']){
@@ -37,5 +37,13 @@ await write('manage_recurring_plan',{action:'pause',plan_id:plan.plan_id});r=awa
 await write('manage_recurring_plan',{action:'resume',plan_id:plan.plan_id});await write('manage_recurring_plan',{action:'stop',plan_id:plan.plan_id});
 assert.equal((await write('manage_recurring_plan',{action:'resume',plan_id:plan.plan_id})).isError,true);
 const unchanged=(await read()).revision;await read();assert.equal((await read()).revision,unchanged);
-assert.deepEqual(await capital(),before);
+const {budget:beforeBudget,...beforeState}=before;
+const {budget:afterBudget,...afterState}=await capital();
+assert.deepEqual(afterState,beforeState);
+assert.equal(afterBudget.ledgerRevision,unchanged);
+const rules=(await call('read_capital_rules',{})).structuredContent.data;
+assert.deepEqual(rules.budget,afterBudget);
+const costs=(await call('read_position_costs',{include_history:true})).structuredContent.data;
+assert.equal(costs.ledgerRevision,unchanged);
+assert.equal(costs.positions.length,4);
 console.log('PASS: actual local Worker/D1 MCP discovery, owner authorization, create/read/update/audit, replay, duplicate-plan protection, execution confirmation split, pause/resume/stop, pure read, unchanged capital.');
