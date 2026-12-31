@@ -97,10 +97,10 @@ const battleTools=[
  {name:'write_market_research',description:'已授权日报批量保存公开研究指标。只写已核实、可追溯的观测，不填示例，不明发布时间填 null。相同 batch_id 必须原样重试。写后用 read_market_research 按批次核实，不触碰交易。',inputSchema:writeSchema(marketObservation),annotations:{...annotations,readOnlyHint:false}},
  {name:'read_market_research',description:'读取截止 as_of 当时可得的市场研究及版本。默认每指标最新有效值，latest_only=false 返回各观测日，include_history=true 含修订。按 batch_id 可核验回执。',inputSchema:object({asset:researchAsset,series_id:{type:'string',enum:codes},from:date,to:date,as_of:iso,batch_id:key,latest_only:{type:'boolean'},include_history:{type:'boolean'},offset:{type:'integer',minimum:0},limit:{type:'integer',minimum:1,maximum:100}}),annotations},
  {name:'get_research_coverage',description:'日报采集前核查五类资产所需指标、缺项、过期、数据口径、自动计算值和研究可评状态。',inputSchema:object({asset:researchAsset,as_of:iso}),annotations},
- {name:'claim_reviews',description:'仅为已确认手动记录领取人机大战研究点评。聊天记账完成并回读后传 entry_id，后台任务留空。只用冻结资料，无任务立即结束。不得重记交易。',inputSchema:object({entry_id:key}),annotations:{...annotations,readOnlyHint:false,idempotentHint:false}},
- {name:'seal_review',description:'追加一次人机大战研究点评，使用 claim_reviews 的原始凭据和约定的 result 对象。回读 get_review 验证，不交易。',inputSchema:object({entry_id:key,job_id:key,economic_version:{type:'integer'},digest:key,lease:key,idempotency_key:key,model:key,reasoning:key,result:{type:'object',additionalProperties:true}},['entry_id','job_id','economic_version','digest','lease','idempotency_key','result']),annotations:{...annotations,readOnlyHint:false}},
- {name:'get_review',description:'按原交易 ID 读取研究点评、封存时间、冻结事实和历史版本。',inputSchema:object({entry_id:key},['entry_id']),annotations},
- ...['list_review_summaries','get_battle_summary','list_cases'].map(name=>({name,description:'只读查询人机大战。研究点评与历史回放不计正式成绩。支持年份、标的、交易 ID 和分页。',inputSchema:query,annotations}))
+ {name:'claim_reviews',description:'仅为已确认手动记录领取人机大战评审，按 job.rule 和 deadline 判断赛季与时限。聊天记账完成并回读后传 entry_id，后台任务留空。只用冻结资料，无任务立即结束。不得重记交易。',inputSchema:object({entry_id:key}),annotations:{...annotations,readOnlyHint:false,idempotentHint:false}},
+ {name:'seal_review',description:'首次确认 15 分钟内完成正式评审封存，迟到仅留研究记录。使用 claim_reviews 的原始凭据和约定的 result 对象。回读 get_review 验证，不交易。',inputSchema:object({entry_id:key,job_id:key,economic_version:{type:'integer'},digest:key,lease:key,idempotency_key:key,model:key,reasoning:key,result:{type:'object',additionalProperties:true}},['entry_id','job_id','economic_version','digest','lease','idempotency_key','result']),annotations:{...annotations,readOnlyHint:false}},
+ {name:'get_review',description:'按原交易 ID 读取正式或研究点评、封存时间、冻结事实和历史版本。',inputSchema:object({entry_id:key},['entry_id']),annotations},
+ ...['list_review_summaries','get_battle_summary','list_cases'].map(name=>({name,description:'只读查询人机大战。北京时间 2027 年起按原交易年统计正式 T+60 分歧；研究与回放不计分。支持年份、标的、交易 ID 和分页。',inputSchema:query,annotations}))
 ]
 export const tools: Array<{
   name: string;

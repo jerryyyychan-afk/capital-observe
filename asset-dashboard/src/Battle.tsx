@@ -10,7 +10,7 @@ import {
   probability,
   titles,
   horizon,
-  calibration,
+  seasonStats,
   type Board,
   type Duel,
   type Price,
@@ -50,8 +50,14 @@ export function useBoard(compact = false, revision?: number) {
         if (!c.signal.aborted) {
           set(b);
           fail(false);
-          if (b.cases.some((x) => ['等待评估', '评估中', '等待重试'].includes(x.status)))
-            timer = window.setTimeout(read, 30000);
+          const rollover = Date.parse(b.year + 1 + '-01-01T00:00:00+08:00') - Date.now();
+          const pending = b.cases.some((x) =>
+            ['等待评估', '评估中', '等待重试'].includes(x.status),
+          );
+          timer = window.setTimeout(
+            read,
+            Math.min(pending ? 30000 : 3600000, Math.max(1000, rollover + 250)),
+          );
         }
       } catch {
         if (!c.signal.aborted) fail(true);
@@ -218,7 +224,10 @@ function Amount({
                   {x && (
                     <>
                       <small>
-                        T+60 · {route(x)} · {x.kind === 'research' ? '研究点评' : '仅回放'}
+                        T+60 · {route(x)} ·{' '}
+                        {x.official
+                          ? (x.verdict ?? '正式 · 待验证')
+                          : (x.excludedReason ?? '仅回放')}
                       </small>
                       <span>{x.reason}</span>
                     </>
@@ -273,6 +282,9 @@ function Detail({ x }: { x: Duel }) {
         交易 {x.id} · {bj(x.created)} 北京时间 ·{' '}
         {input?.channel === 'chat' ? '对话' : input?.channel === 'web' ? '网页' : '历史账本'}
       </small>
+      <p>
+        {x.rule} · {x.official ? x.season + ' 赛季 · ' + (x.verdict ?? '待验证') : x.excludedReason}
+      </p>
       {x.transfer && (
         <p>
           渠道迁移 {cash(x.transfer.fen)} · 净变化 {cash(x.fen)} · 间隔 {x.transfer.days} 天 ·{' '}
@@ -282,7 +294,10 @@ function Detail({ x }: { x: Duel }) {
       )}
       {x.reused != null && <p>沿用原金额 {cash(x.reused)} 的点评，未重新抽取意见。</p>}
       {(x.group?.length ?? 0) > 1 && (
-        <p>同方向拆单 {x.group!.length} 笔 · 本笔独立展示，研究期无计分首判</p>
+        <p>
+          同方向拆单 {x.group!.length} 笔 ·{' '}
+          {x.official ? '本组计分首判 ' + probability(x.scoreBp ?? null) : '逐笔展示，不计分'}
+        </p>
       )}
       {r ? (
         <>
@@ -311,7 +326,7 @@ function Detail({ x }: { x: Duel }) {
       {input && (
         <>
           <small>
-            资料截止 {bj(input.cutoff)} · 研究参考截止 {bj(ev.deadline)} · 蓝图{' '}
+            资料截止 {bj(input.cutoff)} · 按时封存截止 {bj(ev.deadline)} · 蓝图{' '}
             {input.blueprint ?? '—'} · 快照 {input.snapshot ?? '—'} · 事前讨论未知
           </small>
           <p>
@@ -324,7 +339,8 @@ function Detail({ x }: { x: Duel }) {
       )}
       <p>
         起点 {x.day}
-        {x.estimated ? '（按记录日估算）' : ''} · 活期年化 {pct(x.rate)} · 不含费用及跟踪误差
+        {x.estimated ? (x.kind === 'official' ? '（基准收盘日）' : '（按记录日估算）') : ''} ·
+        活期年化 {pct(x.rate)} · 不含费用及跟踪误差
       </p>
       {x.results.map((p) => (
         <details key={p.h}>
@@ -359,7 +375,13 @@ function Records({ data, ids }: { data: Board; ids: string[] }) {
     side(x.side),
     x.bp == null ? '未评分' : stance(x.bp),
     x.status,
-    '不计分',
+    x.official
+      ? x.verdict === '你赢' || x.verdict === 'AI 赢'
+        ? '有效分歧'
+        : (x.scoreBp ?? 5000) < 5000
+          ? '反对'
+          : '支持'
+      : '不计分',
   ];
   const rows = data.cases.filter(
     (x) => ids.includes(x.id) || (!ids.length && x.kind !== 'replay' && x.kind !== 'transfer'),
@@ -388,7 +410,6 @@ function Records({ data, ids }: { data: Board; ids: string[] }) {
             {Array.from(new Set(rows.map((v) => values(v)[i]))).map((v) => (
               <option key={v}>{v}</option>
             ))}
-            {i === 5 && <option>有效分歧</option>}
           </select>
         ))}
       </div>
@@ -406,14 +427,16 @@ function Records({ data, ids }: { data: Board; ids: string[] }) {
               </span>
               <span>
                 {opinion(x)}
-                <small>{route(x)}</small>
+                <small>
+                  {x.official ? (x.verdict ?? '正式 · 待验证') : (x.excludedReason ?? route(x))}
+                </small>
               </span>
               <span>
                 {p?.d == null ? (p?.reason ?? '迁移不计分') : '路径差 ' + pct(p.d)}
                 <small>
                   {p?.day
                     ? 'T+60 · ' + p.day + ' · ' + cash(p.d! * x.fen)
-                    : x.estimated
+                    : x.estimated && !x.official
                       ? '起价日待核实'
                       : 'T+60 待验证'}
                 </small>
@@ -430,14 +453,32 @@ function Records({ data, ids }: { data: Board; ids: string[] }) {
 }
 export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
   const { data: b, error } = useBoard(),
-    [replay, change] = useState(false);
+    [replay, change] = useState(false),
+    [selectedYear, chooseYear] = useState('');
   if (error || !b)
     return (
       <section className="panel">{error ? '暂时无法读取对决记录' : '正在核对评审和行情…'}</section>
     );
-  const s = b.summary,
-    year = b.today.slice(0, 4),
-    rows = b.cases.filter((x) => x.kind === 'research' && x.recorded.startsWith(year));
+  const year = selectedYear || String(b.year);
+  const seasonCases = b.cases.filter((x) => x.recorded.startsWith(year));
+  const rows = seasonCases.filter((x) => x.kind === 'official' || x.kind === 'research');
+  const s = year === String(b.year) ? b.summary : seasonStats(seasonCases, b.asOf);
+  const active = Number(year) >= 2027 && b.official;
+  const leaders = rows.filter((x) => x.official && x.group?.[0] === x.id);
+  const next = leaders.filter((x) => !x.verdict).sort((a, b) => a.day.localeCompare(b.day))[0];
+  const recent = leaders
+    .filter((x) => x.verdict)
+    .sort((a, b) => horizon(b)!.day!.localeCompare(horizon(a)!.day!))[0];
+  const years = Array.from(
+    new Set([
+      String(b.year),
+      ...b.cases
+        .filter((x) => x.kind === 'official' || x.kind === 'research')
+        .map((x) => x.recorded.slice(0, 4)),
+    ]),
+  )
+    .sort()
+    .reverse();
   const latest = rows.filter((x) => x.sealed).sort((a, b) => b.sealed!.localeCompare(a.sealed!))[0];
   const done = b.cases
     .filter((x) => horizon(x)?.d != null)
@@ -450,7 +491,7 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
     ['共同正确', s.both],
     ['共同失误', s.wrong],
     ['待验证', s.wait],
-    ['缺席', '—'],
+    ['缺席', s.absent],
     ['分歧率', pct(s.disagreement)],
     ['采纳 AI 差额', s.n ? cash(s.edge) : '—'],
   ];
@@ -488,8 +529,24 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
             <>
               <section className="panel duel-head">
                 <div className="bp-line">
-                  <b>{year} 赛季　·　研究版</b>
-                  <small>正式赛季未开启</small>
+                  <b>
+                    {year} {active ? '正式赛季' : '季前研究'}
+                  </b>
+                  {years.length > 1 ? (
+                    <select
+                      aria-label="切换赛季"
+                      value={year}
+                      onChange={(e) => chooseYear(e.target.value)}
+                    >
+                      {years.map((y) => (
+                        <option key={y} value={y}>
+                          {y === String(b.year) ? y + ' · 当前' : y}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <small>{active ? 'T+60 计分' : '2027 年 1 月 1 日开赛'}</small>
+                  )}
                 </div>
                 <div className="duel-score">
                   你赢 {s.win}
@@ -497,7 +554,13 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
                   AI 赢 {s.loss}
                 </div>
                 <p>
-                  暂无有效分歧。仅统计 T+60 到期且差异显著的正式分歧。正式成绩从验收上线时刻起算。
+                  {!active
+                    ? '季前点评永久保留，不计入正式比分。'
+                    : !leaders.length
+                      ? '等待首场对决'
+                      : s.rate == null
+                        ? '暂无有效分歧 · 仅统计 T+60 到期且差异显著的正式分歧。'
+                        : 'T+60 分歧胜率 · 你 ' + pct(s.rate) + ' · AI ' + pct(1 - s.rate)}
                 </p>
                 <div className="duel-metrics">
                   {metrics.map(([label, value]) => (
@@ -513,8 +576,11 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
                 <div className="duel-schedule">
                   {[
                     ['最近封存', latest ? title(latest) + ' · ' + latest.status : '暂无封存'],
-                    ['即将到期', '暂无正式对决'],
-                    ['最近揭晓', '暂无正式结果'],
+                    [
+                      '等待验证',
+                      next ? title(next) + ' · ' + horizon(next)?.reason : '暂无待验证对决',
+                    ],
+                    ['最近揭晓', recent ? title(recent) + ' · ' + recent.verdict : '暂无正式结果'],
                   ].map(([k, v]) => (
                     <div key={k}>
                       <small>{k}</small>
@@ -523,17 +589,18 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
                   ))}
                 </div>
                 <p>
-                  研究记录 {rows.length} 笔 · 待点评{' '}
-                  {rows.filter((x) => !x.sealed && x.status !== '超时 · 未计分').length} · 待行情{' '}
+                  {active ? '参评记录' : '研究记录'} {rows.length} 笔 · 待点评{' '}
+                  {rows.filter((x) => !x.sealed && x.deadline && x.deadline >= b.asOf).length} ·
+                  待行情{' '}
                   {
-                    rows.filter(
+                    leaders.filter(
                       (x) => horizon(x)?.reason && !horizon(x)?.reason?.startsWith('待到期'),
                     ).length
                   }{' '}
-                  · 待到期 {rows.filter((x) => horizon(x)?.reason?.startsWith('待到期')).length}
+                  · 待到期 {leaders.filter((x) => horizon(x)?.reason?.startsWith('待到期')).length}
                 </p>
                 <small>
-                  正式分歧结算后才有累计净胜场与机会差额。机会差额可能重复计入同一笔资金，不能视为账户收益。
+                  分歧净胜场 {s.win - s.loss}。机会差额可能重复计入同一笔资金，不能视为账户收益。
                 </small>
               </section>
             </>
@@ -541,7 +608,7 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
         </>
       )}
       <Records
-        key={String(replay) + ids.join()}
+        key={year + String(replay) + ids.join()}
         ids={ids}
         data={
           replay
@@ -550,28 +617,35 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
                 cases: b.cases.map((x) => ({
                   ...x,
                   kind: 'history',
+                  official: false,
+                  verdict: undefined,
+                  scoreBp: undefined,
+                  group: undefined,
+                  excludedReason: '客观回放',
                   bp: null,
                   status: x.transfer ? '渠道迁移' : '客观回放',
                   history: [],
                   reason: '只比较两条路径',
                 })),
               }
-            : b
+            : ids.length
+              ? b
+              : { ...b, cases: seasonCases }
         }
       />
       <details className="panel">
         <summary>能力对比与建仓阶段</summary>
         <p>
-          有效分歧不足 10 组，样本积累中。正式到期 {s.n} 组 · 你 {pct(s.human)} · AI {pct(s.ai)} ·
-          持现 {pct(s.cash)} · 持有 {pct(s.hold)}
+          {s.win + s.loss < 10 ? '有效分歧不足 10 组，样本积累中。' : ''}正式到期 {s.n} 组 · 你{' '}
+          {pct(s.human)} · AI {pct(s.ai)} · 持现 {pct(s.cash)} · 持有 {pct(s.hold)}
         </p>
         <p>
-          Brier {s.brier ?? '—'} · 固定 50% 对照 0.25 · 每万元{' '}
+          Brier {s.brier?.toFixed(4) ?? '—'} · 固定 50% 对照 0.25 · 每万元{' '}
           {cash(s.per10k == null ? null : s.per10k * 100)} · 等权 {pct(s.equal)}
         </p>
         <small>
           正式样本 ·{' '}
-          {calibration([])
+          {s.calibration
             .map((x) => x.low / 100 + '–' + x.high / 100 + '% ' + x.n + ' 组')
             .join('　')}
         </small>
@@ -619,15 +693,15 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
                 Math.round((Date.parse(latest.sealed) - Date.parse(latest.created)) / 1000),
               ) + ' 秒'
             : '—'}{' '}
-          · 研究点评覆盖 {rows.filter((x) => x.sealed).length}/{rows.length} 笔
+          · 当季点评覆盖 {rows.filter((x) => x.sealed).length}/{rows.length} 笔
         </p>
         <p>
-          对话回读后可按笔领取，队列可补漏。研究点评保留 24 小时领取窗口，超过 15
-          分钟标为迟到。无人值守时效尚未通过验收。
+          北京时间 2027 年 1 月 1 日起按交易年计分。首次确认后 15
+          分钟内封存，超时仅留研究点评。网页录入或对话中断可能缺席。收盘价和研究写入触发结算。
         </p>
         <p>
           认可度衡量第 60 个交易日用户路径严格胜过原状的概率，50% 起为支持。路径差绝对值小于 0.10%
-          为平局。现金按活期年化复利和实际自然日计，美股按两端汇率换算。仅使用站点价格基准，缺行情不跳日。
+          为平局。现金按活期年化复利和实际自然日计，美股按两端汇率换算。简记以确认后对应市场首个有效基准收盘为起点，不代表实际成交净值。缺行情不跳日。
         </p>
         <details className="research-data">
           <summary>

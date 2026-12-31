@@ -228,7 +228,7 @@ for (const row of tx) {
   const receipt = await call("seal_review", request);
   const check = await call("get_review", { entry_id });
   assert.equal(check.review_id, receipt.review_id);
-  assert(!receipt.official);
+  assert.equal(receipt.official, job.official);
   assert.equal((await call("claim_reviews", { entry_id })).job, null);
   assert.deepEqual(await call("seal_review", request), receipt);
 }

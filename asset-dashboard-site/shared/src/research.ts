@@ -407,3 +407,22 @@ export function coverage(asset: Asset, prices: QuotePoint[], data: RecordValue[]
     count: valid.length,
   };
 }
+
+// Category entries have no product NAV. Fix the benchmark convention at confirmation,
+// never select a starting price using later performance or a missing quote.
+export function benchmarkStart(
+  asset: Asset,
+  recorded: string,
+  first: string,
+  priceDate?: string | null,
+) {
+  const us = asset === 'SP500' || asset === 'NASDAQ100';
+  let day = priceDate ?? recorded;
+  if (!priceDate) while (holiday(day, us) || closeStamp(day, us) <= first) day = nextDay(day);
+  const close = closeStamp(day, us);
+  return {
+    benchmarkDay: day,
+    marketCutoff: close,
+    scoringLimits: day < recorded || holiday(day, us) || close <= first ? ['计价日已过或休市'] : [],
+  };
+}

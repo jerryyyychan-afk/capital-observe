@@ -38,7 +38,16 @@ const label={rating:'insufficient_data',reason:'仅测试格式'}
 Object.assign(args,{idempotency_key:uuid(),model:'isolated-contract-fixture',result:{status:'insufficient_data',p_user_win_bp:null,evidence:[],counterpoint:'测试',missing:j.input.missing.length?j.input.missing:["test-only"],execution:label,fit:label}})
 await call('seal_review',{...args,lease:'invalid'},true)
 await call('seal_review',{...args,digest:'invalid'},true)
+await call('seal_review',{...args,result:{...args.result,evidence:[{field:'not-in-facts',text:'test'}]}},true)
+assert.equal((await call('get_review',id)).error,'证据或格式校验失败')
 const saved=await call('seal_review',args)
+const checked=await call('get_review',id)
+for(const state of [saved,checked,checked.versions[0]]){
+ assert.equal(state.status,'sealed')
+ for(const key of ['lease','until','error'])assert.equal(state[key],null)
+}
+assert.equal((await call('claim_reviews',id)).job,null)
+assert.equal((await call('get_battle_summary')).summary.n,0)
 assert.equal(saved.official,false)
 assert.deepEqual(await call('seal_review',args),saved)
 assert.equal((await call('get_review',id)).review_id,saved.review_id)

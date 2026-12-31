@@ -167,3 +167,147 @@ test('no market score with missing data, extra instructions or invented fields',
   ])
     assert.throws(() => validateReview({ ...r, ...v } as Review, {}, ['fx']));
 });
+
+import {
+  seasonAt,
+  officialRule,
+  rules,
+  exclusion,
+  seasonStats,
+  requirements,
+  type Fact,
+} from '../src/battle.ts';
+import { benchmarkStart } from '../src/research.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+
+test('Shanghai New Year, deadline and first-known data guard official eligibility', () => {
+  const first = '2026-12-31T16:00:00.000Z';
+  assert.deepEqual(seasonAt('2026-12-31T15:59:59.999Z'), {
+    year: 2026,
+    rule: rules,
+    official: false,
+  });
+  assert.deepEqual(seasonAt(first), { year: 2027, rule: officialRule, official: true });
+  assert.equal(seasonAt('2027-12-31T16:00:00Z').year, 2028);
+  const facts = Object.fromEntries(
+    requirements.CSI300.map((k) => [
+      k,
+      { acquired: '2026-12-31T06:00:00.000Z', valid_until: '2027-01-04T07:00:00.000Z' },
+    ]),
+  ) as unknown as Record<string, Fact>;
+  const x = {
+    first,
+    cutoff: first,
+    day: '2027-01-01',
+    rules: officialRule,
+    kind: 'official',
+    asset: 'CSI300' as const,
+    missing: [],
+    facts,
+    rate: 0.01,
+    ...benchmarkStart('CSI300', '2027-01-01', first),
+  };
+  assert.equal(x.benchmarkDay, '2027-01-04');
+  assert.equal(exclusion(x, '2026-12-31T16:15:00.000Z'), null);
+  assert.ok(exclusion(x, '2026-12-31T16:15:00.001Z'));
+  for (const change of [
+    { rules },
+    { kind: 'research' },
+    { day: '2026-12-31' },
+    { missing: ['profile'] },
+    { rate: null },
+    { facts: {} },
+    { cutoff: '2027-01-02T00:00:00.000Z' },
+  ])
+    assert.ok(exclusion({ ...x, ...change }, first));
+  const bad = structuredClone(x);
+  bad.facts.cnRate.acquired = '2026-12-31T16:00:00.001Z';
+  assert.ok(exclusion(bad, first));
+  assert.ok(exclusion(x, first, { status: 'insufficient_data' } as Review));
+  assert.equal(
+    benchmarkStart('CSI300', '2027-01-04', '2027-01-04T07:00:00.000Z').benchmarkDay,
+    '2027-01-05',
+  );
+  assert.equal(
+    benchmarkStart('SP500', '2027-01-04', '2027-01-04T07:00:00.000Z').benchmarkDay,
+    '2027-01-04',
+  );
+});
+
+test('only T+60 counts, split principal excludes absences and pre-season samples', () => {
+  const entry: Duel = {
+    ...path,
+    id: 'first',
+    recorded: '2027-12-31',
+    day: '2027-12-31',
+    rawFen: path.fen,
+    created: '2027-12-31T01:00:00Z',
+    deadline: '2027-12-31T01:15:00Z',
+    sealed: '2027-12-31T01:10:00Z',
+    estimated: true,
+    kind: 'official',
+    status: '已封存',
+    reason: '',
+    season: 2027,
+    official: true,
+    bp: 3500,
+    results: [5, 20, 250].map((h) => ({ h, d: -0.02 })),
+  };
+  const stamp = '2028-05-18T00:00:00Z';
+  const rows = [
+    entry,
+    { ...entry, id: 'second', bp: 6000, sealed: '2027-12-31T01:12:00Z' },
+    { ...entry, id: 'late', official: false },
+    { ...entry, id: 'research', kind: 'research', official: false },
+  ];
+  const wait = seasonStats(rows, stamp);
+  assert.equal(wait.n, 0);
+  assert.equal(wait.wait, 1);
+  assert.equal(wait.rate, null);
+  assert.equal(wait.absent, 1);
+  entry.results.push({ h: 60, d: 0.03, day: '2028-04-01' });
+  const s = seasonStats(rows, stamp);
+  assert.equal(s.win, 1);
+  assert.equal(s.rate, 1);
+  assert.equal(s.wait, 0);
+  assert.equal(s.edge, -30000);
+  assert.equal(s.brier, 0.65 ** 2);
+  assert.equal(seasonStats(rows.slice(1), stamp).both, 1);
+});
+
+test('sealed-task migration is idempotent and leaves original reviews, snapshots and open leases intact', () => {
+  const db = new DatabaseSync(':memory:');
+  const sql = (file: string) =>
+    readFileSync(
+      new URL(
+        (import.meta.url.includes('/shared/tests/')
+          ? '../../drizzle/'
+          : '../../asset-dashboard-site/drizzle/') +
+          file +
+          '.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+  db.exec(sql('0003_dazzling_maginty'));
+  for (const job of ['closed', 'open'])
+    db.prepare(
+      "INSERT INTO battle_events VALUES(?,'owner','entry',1,'research','before','deadline',1,'frozen','digest','lease','until',1,'failure')",
+    ).run(job);
+  db.exec(
+    "INSERT INTO battle_reviews VALUES('review','closed','before','immutable','signature','receipt')",
+  );
+  const read = () => db.prepare('SELECT * FROM battle_reviews').get();
+  const original = read();
+  for (let n = 0; n < 2; n++) db.exec(sql('0005_sealed_tasks'));
+  assert.deepEqual(read(), original);
+  const closed = db.prepare("SELECT * FROM battle_events WHERE id='closed'").get()!;
+  assert.deepEqual(
+    [closed.error, closed.lease, closed.until, closed.frozen, closed.digest, closed.attempts],
+    [null, null, null, 'frozen', 'digest', 1],
+  );
+  assert.equal(db.prepare("SELECT lease FROM battle_events WHERE id='open'").get()?.lease, 'lease');
+  assert.equal(db.prepare('SELECT count(*) n FROM battle_audit').get()?.n, 1);
+  db.close();
+});

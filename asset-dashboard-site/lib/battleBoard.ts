@@ -31,7 +31,11 @@ import {
   natural,
   nextDay,
   phases,
-  stats,
+  seasonAt,
+  seasonStats,
+  matches,
+  verdict,
+  officialRule,
   type Tape,
   type Duel,
   type Board,
@@ -42,6 +46,7 @@ async function build(detail: boolean, save = false): Promise<Board> {
   const stamp = now(),
     today = local(stamp),
     owner = await scope();
+  const season = seasonAt(stamp);
   const [{ c, e }, events, { prices, data }, links] = await Promise.all([
     combined(today),
     records(),
@@ -145,10 +150,27 @@ async function build(detail: boolean, save = false): Promise<Board> {
       sell = t.type === "sell",
       rawFen = amount(t),
       fen = rawFen - (mate ? Math.min(rawFen, amount(mate)) : 0);
-    const day = dated(t),
-      recorded = tradeDay(t);
+    const recorded = tradeDay(t);
     const kind = mate ? "transfer" : (ev?.kind ?? "replay");
-    const research = kind === "research";
+    const research = kind === "research" || kind === "official";
+    const official =
+      kind === "official" &&
+      input?.rules === officialRule &&
+      original?.review?.official === true &&
+      original.review.rule === officialRule &&
+      original.sealed <= original.deadline &&
+      original.review.digest === original.digest &&
+      input.season === Number(recorded.slice(0, 4));
+    let day =
+      kind === "official" && input?.benchmarkDay
+        ? input.benchmarkDay
+        : dated(t);
+    if (kind === "official" && !t.priceDate)
+      while (
+        tape[t.asset]?.get(day)?.closed ||
+        holiday(day, t.asset === "SP500" || t.asset === "NASDAQ100")
+      )
+        day = nextDay(day);
     const rate =
       input && "rate" in input
         ? input.rate
@@ -185,6 +207,19 @@ async function build(detail: boolean, save = false): Promise<Board> {
       created: ev?.created ?? t.createdAt,
       recorded,
       day,
+      official,
+      season: Number(recorded.slice(0, 4)),
+      rule: input?.rules ?? rules,
+      deadline: ev?.deadline,
+      excludedReason: official
+        ? undefined
+        : mate
+          ? "迁移本金及事后识别的净额仅回放"
+          : kind === "replay"
+            ? "历史或补录，仅回放"
+            : kind === "research"
+              ? "研究点评，不计分"
+              : (original?.review?.reason ?? status),
       asset: t.asset,
       rate,
       side: sell ? "sell" : "buy",
@@ -202,7 +237,7 @@ async function build(detail: boolean, save = false): Promise<Board> {
         ? (review?.evidence?.[0]?.text ??
           review?.fit?.reason ??
           ev.error ??
-          "仅研究，不计分")
+          (kind === "official" ? status : "仅研究，不计分"))
         : mate
           ? "关联转仓，迁移本金只计一次"
           : "仅比较两条客观路径",
@@ -229,7 +264,7 @@ async function build(detail: boolean, save = false): Promise<Board> {
             : undefined,
       };
     }
-    if (fen && detail)
+    if (fen && (detail || official))
       row.results = periods.map((h) => settle(tape, row, h, today));
     const id = owner + ":" + row.id;
     if (detail) {
@@ -238,7 +273,21 @@ async function build(detail: boolean, save = false): Promise<Board> {
         .filter((r) => r.case_id === id)
         .map((r) => ({ created: r.created, ...JSON.parse(r.payload) }));
     }
-    if (save)
+    cases.push(row);
+  }
+  const indexed = new Map(cases.map((x) => [x.id, x]));
+  for (const g of matches(cases)) {
+    for (const id of g.members) {
+      const x = indexed.get(id)!;
+      x.group = g.members;
+      x.scoreBp = g.bp;
+      if (g.main?.d != null) x.verdict = verdict(g.main.d, g.bp);
+    }
+  }
+  if (save)
+    for (const row of cases) {
+      const { day, fen, rate } = row;
+      const id = owner + ":" + row.id;
       for (const result of row.results) {
         if (result.d == null) continue;
         const payload = JSON.stringify({
@@ -246,11 +295,21 @@ async function build(detail: boolean, save = false): Promise<Board> {
           fen,
           rate,
           side: row.side,
-          asset: t.asset,
+          asset: row.asset,
           day,
-          other: mate?.id,
-          rev: ev?.rev,
-          rule: rules,
+          other: row.transfer?.other,
+          rev: row.version,
+          rule: row.rule,
+          ...(row.rule === officialRule
+            ? {
+                season: row.season,
+                official: row.official,
+                reviewId: row.reviewId,
+                group: row.group,
+                scoreBp: row.scoreBp,
+                verdict: result.h === 60 ? row.verdict : undefined,
+              }
+            : {}),
         });
         const key = await digest(id + ":" + payload);
         if (!seen.has(key))
@@ -262,8 +321,7 @@ async function build(detail: boolean, save = false): Promise<Board> {
               .bind(key, id, result.h, stamp, payload),
           );
       }
-    cases.push(row);
-  }
+    }
   for (let i = 0; i < updates.length; i += 40)
     await db.batch(updates.slice(i, i + 40));
   const grouped = new Map<string, string[]>();
@@ -288,7 +346,8 @@ async function build(detail: boolean, save = false): Promise<Board> {
   return {
     cases: cases.reverse(),
     today,
-    rule: rules,
+    ...season,
+    asOf: stamp,
     profile: detail ? await profile() : undefined,
     paused: settings.BATTLE_REVIEW === "off",
     settlementPaused: settings.BATTLE_SETTLE === "off",
@@ -301,14 +360,17 @@ async function build(detail: boolean, save = false): Promise<Board> {
       .at(-1),
     coverage,
     check: check ?? undefined,
-    failed: events.filter((x) => x.error && !x.sealed).length,
+    failed: cases.filter((x) => x.status === "等待重试").length,
     phases: detail
       ? phases(
           cases.filter((x) => x.fen > 0),
           tape,
         )
       : [],
-    summary: stats([]),
+    summary: seasonStats(
+      cases.filter((x) => x.season === season.year),
+      stamp,
+    ),
   };
 }
 export const board = (compact = false) => build(!compact);
@@ -351,8 +413,13 @@ export async function battleCall(name: string, args: any): Promise<unknown> {
       args,
     );
   if (name === "get_review") {
+    if (!args.entry_id) throw Error("需要 entry_id");
     const versions = await records(args.entry_id);
     const current = versions[0];
+    const match =
+      current?.kind === "official"
+        ? (await board(true)).cases.find((x) => x.id === args.entry_id)
+        : undefined;
     const original = current?.input.reuse
       ? versions.find((v) => v.id === current.input.reuse)
       : current;
@@ -360,13 +427,22 @@ export async function battleCall(name: string, args: any): Promise<unknown> {
       entry_id: args.entry_id,
       review_id: original?.review_id ?? null,
       sealed_at: original?.sealed ?? null,
+      rule: current?.input.rules,
+      official: match?.official ?? false,
+      excludedReason: match?.excludedReason,
+      verdict: match?.verdict,
+      season: current?.input.season,
+      status: original?.status ?? "missing",
+      error: original?.error ?? null,
+      until: original?.until ?? null,
+      lease: null,
       versions,
     };
   }
   const b = await board(name === "list_review_summaries");
   const rows = b.cases.filter(
     (x) =>
-      (!args.rule || args.rule === b.rule) &&
+      (!args.rule || args.rule === x.rule) &&
       (!args.asset || args.asset === x.asset) &&
       (!args.year || Number(x.recorded.slice(0, 4)) === args.year) &&
       (!args.status || args.status === x.status) &&
@@ -377,15 +453,24 @@ export async function battleCall(name: string, args: any): Promise<unknown> {
   );
   const start = args.offset ?? 0;
   const meta = {
-    rule: rules,
-    official: false,
+    rule: b.rule,
+    official: b.official,
     total: rows.length,
     today: b.today,
   };
-  if (name === "get_battle_summary")
+  if (name === "get_battle_summary") {
+    const year = args.year ?? b.year;
+    const sample = rows.filter((x) => x.season === year);
     return {
       ...meta,
-      summary: b.summary,
+      year,
+      rule: args.rule ?? (year < 2027 ? rules : b.rule),
+      official:
+        args.rule !== rules && year >= 2027 && b.official && year <= b.year,
+      summary: seasonStats(sample, b.asOf),
+      officialEntries: sample.filter((x) => x.official).length,
+      researchSealed: rows.filter((x) => x.kind === "research" && x.sealed)
+        .length,
       research: rows.filter((x) => x.kind === "research").length,
       sealed: rows.filter((x) => x.sealed).length,
       coverage: b.coverage,
@@ -394,5 +479,6 @@ export async function battleCall(name: string, args: any): Promise<unknown> {
       paused: b.paused,
       settlementPaused: b.settlementPaused,
     };
+  }
   return { ...meta, cases: rows.slice(start, start + (args.limit ?? 20)) };
 }

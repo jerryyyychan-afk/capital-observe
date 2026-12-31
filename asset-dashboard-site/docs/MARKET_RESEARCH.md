@@ -100,7 +100,7 @@
 1. 原有确认一次即可。先 read_config_execution 查重并取得 revision，按现有声明逐笔 create_execution_entry，使用当前 expected_revision 和各自的 idempotency_key。成功后检查 recorded、entry_id，逐笔调用 read_config_execution({entry_id}) 核对，后续用最新修订号。整批完成回读后，再处理所有 next_review。
 2. 若 next_review.required 为 true，核对 entry_id 和 deadline，执行 action 指定的 claim_reviews({entry_id})。job 为空就查询 get_review({entry_id}) 确认。自动定投和纯历史回放不做即时原判。
 3. 只用 job.input 冻结事实、研究档案和 brief 形成独立研究点评。首次确认即冻结截止时刻、市场版本与来源、交易前状态及档案。后续修订不回填。资料不足必须列明缺项，禁止编造认可度。
-4. 调用 seal_review，原样传回 job_id、entry_id、economic_version、digest、lease，另传 idempotency_key（10 至 96 位字母、数字、下划线或连字符）、result，可传 model、reasoning（未知可省略）。租约 4 分钟，首次确认后 15 分钟为按时截止，24 小时内补做只按实际时间标注，逾期不计正式分。研究版 official 为 false。
+4. 调用 seal_review，原样传回 job_id、entry_id、economic_version、digest、lease，另传 idempotency_key（10 至 96 位字母、数字、下划线或连字符）、result，可传 model、reasoning（未知可省略）。租约 4 分钟，首次确认后 15 分钟为按时截止，24 小时内补做只按实际时间标注，逾期不计正式分。研究点评 official 为 false。北京时间 2027 年 1 月 1 日零点起新确认的当日手动记录按 v2.2-official 自动判定资格。简记使用确认后对应市场首个有效基准收盘日，未知产品计价规则、补录、缺项或超时不计分。封存成功任务状态为 sealed，error、lease 与 until 为空。按原交易年查询 get_battle_summary({year})，胜负按 T+60 统计。同日同向同路径拆单取最早合格原判，机会差额按合格本金合计。历史记录继续使用原规则。
 5. result 仅包含 status（scored 或 insufficient_data）、p_user_win_bp（整数 0 至 10000 或资料不足时 null）、evidence（最多 12 个 {field,text}，评分至少引用两个不同的冻结 facts 键）、counterpoint、fit、execution 和 missing（最多 30 条字符串，资料不足时必填缺项）。fit 和 execution 都为 {rating,reason}。fit 取 aligned、mixed、misaligned、insufficient_data 之一，execution 取 appropriate、aggressive、conservative、insufficient_data 之一。说明文字非空且每项不超过 500 字符。
 6. 用 get_review({entry_id}) 核对 review_id 与封存结果，再统一反馈。回执不明先查原记录，禁止重记交易或重抽已封存答案。评审失败单独报告，不回滚交易和预算。
 

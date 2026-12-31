@@ -590,7 +590,7 @@
     },
     {
       "name": "claim_reviews",
-      "description": "仅为已确认手动记录领取人机大战研究点评。聊天记账完成并回读后传 entry_id，后台任务留空。只用冻结资料，无任务立即结束。不得重记交易。",
+      "description": "仅为已确认手动记录领取人机大战评审，按 job.rule 和 deadline 判断赛季与时限。聊天记账完成并回读后传 entry_id，后台任务留空。只用冻结资料，无任务立即结束。不得重记交易。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -611,7 +611,7 @@
     },
     {
       "name": "seal_review",
-      "description": "追加一次人机大战研究点评，使用 claim_reviews 的原始凭据和约定的 result 对象。回读 get_review 验证，不交易。",
+      "description": "首次确认 15 分钟内完成正式评审封存，迟到仅留研究记录。使用 claim_reviews 的原始凭据和约定的 result 对象。回读 get_review 验证，不交易。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -671,7 +671,7 @@
     },
     {
       "name": "get_review",
-      "description": "按原交易 ID 读取研究点评、封存时间、冻结事实和历史版本。",
+      "description": "按原交易 ID 读取正式或研究点评、封存时间、冻结事实和历史版本。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -694,7 +694,7 @@
     },
     {
       "name": "list_review_summaries",
-      "description": "只读查询人机大战。研究点评与历史回放不计正式成绩。支持年份、标的、交易 ID 和分页。",
+      "description": "只读查询人机大战。北京时间 2027 年起按原交易年统计正式 T+60 分歧；研究与回放不计分。支持年份、标的、交易 ID 和分页。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -759,7 +759,7 @@
     },
     {
       "name": "get_battle_summary",
-      "description": "只读查询人机大战。研究点评与历史回放不计正式成绩。支持年份、标的、交易 ID 和分页。",
+      "description": "只读查询人机大战。北京时间 2027 年起按原交易年统计正式 T+60 分歧；研究与回放不计分。支持年份、标的、交易 ID 和分页。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -824,7 +824,7 @@
     },
     {
       "name": "list_cases",
-      "description": "只读查询人机大战。研究点评与历史回放不计正式成绩。支持年份、标的、交易 ID 和分页。",
+      "description": "只读查询人机大战。北京时间 2027 年起按原交易年统计正式 T+60 分歧；研究与回放不计分。支持年份、标的、交易 ID 和分页。",
       "inputSchema": {
         "type": "object",
         "properties": {

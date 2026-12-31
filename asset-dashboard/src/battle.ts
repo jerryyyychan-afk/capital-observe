@@ -2,6 +2,59 @@ import type { Asset, Trade } from './execution.ts';
 import { automatic, tradeDay } from './budget.ts';
 import { executionConfirmed } from './capitalPlan.ts';
 export const rules = 'v2.1-research';
+export const officialRule = 'v2.2-official';
+export const seasonStart = '2026-12-31T16:00:00.000Z';
+export function seasonAt(stamp: string) {
+  const official = Date.parse(stamp) >= Date.parse(seasonStart);
+  const year = new Date(Date.parse(stamp) + 28800000).getUTCFullYear();
+  return { official, year, rule: official ? officialRule : rules };
+}
+export function exclusion(
+  input: {
+    rules: string;
+    first: string;
+    cutoff: string;
+    day: string;
+    kind: string;
+    missing: string[];
+    scoringLimits?: string[];
+    facts: Record<string, Fact>;
+    asset: Asset;
+    benchmarkDay?: string;
+    rate?: number | null;
+  },
+  stamp: string,
+  review?: Review,
+) {
+  if (
+    input.kind !== 'official' ||
+    input.rules !== officialRule ||
+    !seasonAt(input.first).official ||
+    input.cutoff !== input.first ||
+    input.day !== new Date(Date.parse(input.first) + 28800000).toISOString().slice(0, 10)
+  )
+    return '研究或历史记录，不计分';
+  if (stamp < input.first || Date.parse(stamp) - Date.parse(input.first) > 900000)
+    return '超出 15 分钟封存期';
+  if (input.scoringLimits?.length || !input.benchmarkDay)
+    return input.scoringLimits?.join('、') || '缺少基准计价日';
+  if (
+    input.missing.length ||
+    input.rate == null ||
+    requirements[input.asset].some((k) => {
+      const fact = input.facts[k] as (Fact & { valid_until?: string }) | undefined;
+      return (
+        !fact?.acquired ||
+        fact.acquired > input.first ||
+        !fact.valid_until ||
+        fact.valid_until <= input.first
+      );
+    }) ||
+    (review && (review.status !== 'scored' || review.missing.length > 0))
+  )
+    return '资料不足';
+  return null;
+}
 export const requirements: Record<Asset, string[]> = {
   CSI300: ['drawdown20', 'peOrPbPercentile', 'cnRate'],
   GOLD: ['cnyGold', 'usdGold', 'dollarIndex', 'realYield'],
@@ -84,7 +137,12 @@ export function validateReview(v: Review, facts: Record<string, Fact>, missing: 
         ].includes(k),
     ) ||
     (rated
-      ? missing.length || !Number.isInteger(p) || p == null || p < 0 || p > 10000
+      ? missing.length ||
+        v.missing?.length ||
+        !Number.isInteger(p) ||
+        p == null ||
+        p < 0 ||
+        p > 10000
       : v.status !== 'insufficient_data' || p !== null) ||
     !Array.isArray(v.evidence) ||
     v.evidence.length > 12 ||
@@ -213,13 +271,14 @@ export type Match = Path & {
   sealed: string;
   main?: Result;
   official: boolean;
+  season?: number;
 };
 export function groups(rows: Match[]) {
   const map = new Map<string, Match & { members: string[] }>();
   for (const r of rows
     .filter((x) => x.official)
     .sort((x, y) => x.sealed.localeCompare(y.sealed) || x.id.localeCompare(y.id))) {
-    const key = JSON.stringify([r.day, r.asset, r.side, r.from, r.switchOn, r.rate]);
+    const key = JSON.stringify([r.season, r.day, r.asset, r.side, r.from, r.switchOn, r.rate]);
     const g = map.get(key);
     if (g) {
       g.fen += r.fen;
@@ -286,6 +345,13 @@ export type Duel = Path & {
   reused?: number;
   transfer?: { fen: number; other: string; d?: number; days: number };
   group?: string[];
+  official?: boolean;
+  rule?: string;
+  season?: number;
+  scoreBp?: number;
+  verdict?: string;
+  excludedReason?: string;
+  deadline?: string;
   history?: any[];
   archive?: any[];
 };
@@ -345,6 +411,9 @@ export function phases(rows: Duel[], tape: Tape) {
 export type Board = {
   cases: Duel[];
   today: string;
+  asOf: string;
+  official: boolean;
+  year: number;
   rule: string;
   profile?: Record<string, unknown>;
   paused: boolean;
@@ -354,7 +423,44 @@ export type Board = {
   latest?: string;
   coverage: Omit<ReturnType<typeof import('./research.ts').coverage>, 'facts'>[];
   phases: ReturnType<typeof phases>;
-  summary: ReturnType<typeof stats>;
+  summary: ReturnType<typeof seasonStats>;
   check?: string;
   failed?: number;
 };
+
+export function matches(rows: Duel[]) {
+  return groups(
+    rows.flatMap((x) =>
+      x.official && x.bp != null && x.sealed
+        ? [
+            {
+              id: x.id,
+              asset: x.asset,
+              day: x.day,
+              side: x.side,
+              rate: x.rate,
+              fen: x.fen,
+              from: x.from,
+              switchOn: x.switchOn,
+              bp: x.scoreBp ?? x.bp,
+              sealed: x.sealed,
+              main: horizon(x),
+              official: true,
+              season: x.season,
+            },
+          ]
+        : [],
+    ),
+  );
+}
+export function seasonStats(rows: Duel[], stamp: string) {
+  const grouped = matches(rows);
+  const due = rows.filter((x) => x.kind === 'official' && x.deadline && stamp > x.deadline);
+  const absent = due.filter((x) => !x.official).length;
+  return {
+    ...stats(grouped),
+    absent,
+    absenceRate: due.length ? absent / due.length : null,
+    calibration: calibration(grouped),
+  };
+}
