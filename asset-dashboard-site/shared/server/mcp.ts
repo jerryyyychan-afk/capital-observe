@@ -1,3 +1,4 @@
+import {codes} from '../src/research.ts';
 import { SUPPLEMENTAL_FIELDS, validDate, type State } from '../src/domain.ts';
 import {
   AUDIT_VERSION,
@@ -81,7 +82,21 @@ const envelope: Schema = object(
 );
 const key:Schema={type:'string',maxLength:200};
 const query=object({entry_id:key,asset:key,year:{type:'integer',minimum:2000,maximum:2100},status:key,offset:{type:'integer',minimum:0},limit:{type:'integer',minimum:1,maximum:100},rule:key,from:date,to:date,ids:{type:'array',items:key,maxItems:100}});
+const iso:Schema={type:'string',format:'date-time',maxLength:35}
+const researchAsset:Schema={type:'string',enum:['CSI300','GOLD','SP500','NASDAQ100','DIVIDEND']}
+export const marketObservation=object({
+ series_id:{type:'string',enum:codes},value:{type:'number'},unit:{type:'string',maxLength:20,description:'百分数用 %，倍用 x，指数用 points，利差用 bp，金价用 USD/oz，预期 EPS 用 USD、USD/share 或 points。'},
+ observed_at:iso,published_at:{...iso,type:['string','null']},collected_at:iso,
+ source_name:{type:'string',maxLength:100},source_url:{type:'string',maxLength:700,format:'uri'},
+ status:{type:'string',enum:['verified']},frequency:{type:'string',enum:['daily','weekly'],default:'daily'},
+ basis:{type:'string',enum:['static','ttm','forward','000922'],description:'PE 必填，标普只接受 forward。中证红利两项必填 000922。'},
+ window:{type:'string',maxLength:16,description:'PE/PB 分位必填，窗口如 10Y、120M、250D。'}
+},['series_id','value','unit','observed_at','collected_at','source_name','source_url','status'])
+const writeSchema=(items:Schema)=>object({batch_id:{type:'string',maxLength:96},observations:{type:'array',minItems:1,maxItems:50,items}},['batch_id','observations'])
 const battleTools=[
+ {name:'write_market_research',description:'已授权日报批量保存公开研究指标。只写已核实、可追溯的观测，不填示例，不明发布时间填 null。相同 batch_id 必须原样重试。写后用 read_market_research 按批次核实，不触碰交易。',inputSchema:writeSchema(marketObservation),annotations:{...annotations,readOnlyHint:false}},
+ {name:'read_market_research',description:'读取截止 as_of 当时可得的市场研究及版本。默认每指标最新有效值，latest_only=false 返回各观测日，include_history=true 含修订。按 batch_id 可核验回执。',inputSchema:object({asset:researchAsset,series_id:{type:'string',enum:codes},from:date,to:date,as_of:iso,batch_id:key,latest_only:{type:'boolean'},include_history:{type:'boolean'},offset:{type:'integer',minimum:0},limit:{type:'integer',minimum:1,maximum:100}}),annotations},
+ {name:'get_research_coverage',description:'日报采集前核查五类资产所需指标、缺项、过期、数据口径、自动计算值和研究可评状态。',inputSchema:object({asset:researchAsset,as_of:iso}),annotations},
  {name:'claim_reviews',description:'仅为已确认手动记录领取人机大战研究点评。聊天记账完成并回读后传 entry_id，后台任务留空。只用冻结资料，无任务立即结束。不得重记交易。',inputSchema:object({entry_id:key}),annotations:{...annotations,readOnlyHint:false,idempotentHint:false}},
  {name:'seal_review',description:'追加一次人机大战研究点评，使用 claim_reviews 的原始凭据和约定的 result 对象。回读 get_review 验证，不交易。',inputSchema:object({entry_id:key,job_id:key,economic_version:{type:'integer'},digest:key,lease:key,idempotency_key:key,model:key,reasoning:key,result:{type:'object',additionalProperties:true}},['entry_id','job_id','economic_version','digest','lease','idempotency_key','result']),annotations:{...annotations,readOnlyHint:false}},
  {name:'get_review',description:'按原交易 ID 读取研究点评、封存时间、冻结事实和历史版本。',inputSchema:object({entry_id:key},['entry_id']),annotations},
@@ -809,7 +824,8 @@ export async function handleMcp(
     )
       return rpcError(-32602, 'Invalid section');
     if (b.params.name !== 'read_capital')
-      validateArgs(args, tools.find((t) => t.name === b.params.name)!.inputSchema);
+      // Validate observation items separately inside the batch to retain partial successes.
+      validateArgs(args,b.params.name==='write_market_research'?writeSchema({}):tools.find((t) => t.name === b.params.name)!.inputSchema);
     if(battleTools.some(t=>t.name===b.params.name)){
       if(!deps.battle)throw Error('评审未连接');
       const result=await deps.battle(b.params.name,args);

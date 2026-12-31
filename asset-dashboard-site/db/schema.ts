@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { integer, index, uniqueIndex, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 export const capital = sqliteTable('capital', {
  id: integer('id').primaryKey(), payload: text('payload').notNull(),
  updatedAt: text('updated_at').notNull(), revision: integer('revision').notNull(),
@@ -40,3 +40,13 @@ export const battleEvents=sqliteTable('battle_events',{
 export const battleReviews=sqliteTable('battle_reviews',{id:text('id').primaryKey(),job:text('job').notNull().unique(),created:text('created').notNull(),payload:text('payload').notNull(),signature:text('signature').notNull(),receipt:text('receipt').notNull().unique()});
 export const battleAudit=sqliteTable('battle_audit',{id:text('id').primaryKey(),job:text('job').notNull(),created:text('created').notNull(),reason:text('reason').notNull()});
 export const battleResults=sqliteTable('battle_results',{id:text('id').primaryKey(),caseId:text('case_id').notNull(),horizon:integer('horizon').notNull(),created:text('created').notNull(),payload:text('payload').notNull()});
+
+export const researchBatches=sqliteTable('research_batches',{
+ id:text('id').primaryKey(),digest:text('digest').notNull(),created:text('created').notNull(),receipt:text('receipt').notNull()
+})
+export const researchData=sqliteTable('research_observations',{
+ version:integer('version').primaryKey({autoIncrement:true}),owner:text('owner').notNull(),batch:text('batch').notNull(),
+ series:text('series').notNull(),observed:text('observed').notNull(),created:text('created').notNull(),
+ digest:text('digest').notNull(),supersedes:integer('supersedes'),revision:integer('revision').notNull(),
+ payload:text('payload').notNull()
+},t=>[uniqueIndex('research_revision').on(t.owner,t.series,t.observed,t.revision),index('research_batch').on(t.owner,t.batch)])

@@ -35,7 +35,7 @@ const j=jobs[0]
 assert(!JSON.stringify(j).includes(entry.note))
 const args=Object.fromEntries(['entry_id','job_id','economic_version','digest','lease'].map(k=>[k,j[k]]))
 const label={rating:'insufficient_data',reason:'仅测试格式'}
-Object.assign(args,{idempotency_key:uuid(),model:'isolated-contract-fixture',result:{status:'insufficient_data',p_user_win_bp:null,evidence:[],counterpoint:'测试',missing:j.input.missing,execution:label,fit:label}})
+Object.assign(args,{idempotency_key:uuid(),model:'isolated-contract-fixture',result:{status:'insufficient_data',p_user_win_bp:null,evidence:[],counterpoint:'测试',missing:j.input.missing.length?j.input.missing:["test-only"],execution:label,fit:label}})
 await call('seal_review',{...args,lease:'invalid'},true)
 await call('seal_review',{...args,digest:'invalid'},true)
 const saved=await call('seal_review',args)

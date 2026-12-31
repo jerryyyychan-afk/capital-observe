@@ -1,7 +1,7 @@
 import type { Asset, Trade } from './execution.ts';
 import { automatic, tradeDay } from './budget.ts';
 import { executionConfirmed } from './capitalPlan.ts';
-export const rules = 'v2.0-research';
+export const rules = 'v2.1-research';
 export const requirements: Record<Asset, string[]> = {
   CSI300: ['drawdown20', 'peOrPbPercentile', 'cnRate'],
   GOLD: ['cnyGold', 'usdGold', 'dollarIndex', 'realYield'],
@@ -352,7 +352,7 @@ export type Board = {
   auto: number;
   excluded: number;
   latest?: string;
-  coverage: { asset: Asset; date?: string; count: number; missing: string[] }[];
+  coverage: Omit<ReturnType<typeof import('./research.ts').coverage>, 'facts'>[];
   phases: ReturnType<typeof phases>;
   summary: ReturnType<typeof stats>;
   check?: string;

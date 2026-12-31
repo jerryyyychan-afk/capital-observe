@@ -1,4 +1,4 @@
-import {battleCall} from "../../lib/battleBoard";
+import { battleCall } from "../../lib/battleBoard";
 import {
   readExecution,
   writeExecution,
@@ -8,7 +8,7 @@ import { owner } from "../../lib/server";
 import { combined, report } from "../../lib/portfolio";
 import { summary } from "../../lib/metrics";
 import { handleMcp } from "../../shared/server/mcp";
-import {battleBook} from "../../lib/battle";
+import { battleBook, nextReview } from "../../lib/battle";
 export const dynamic = "force-dynamic";
 export function POST(req: Request) {
   const repo = battleBook("chat");
@@ -64,6 +64,17 @@ export function POST(req: Request) {
     writeExecution: async (name, args) => {
       const user = await getChatGPTUser();
       const saved = await writeExecution(name, args, repo, user!.email);
+      const next =
+        saved.entry_id &&
+        !saved.plan_id &&
+        saved.execution_status === "confirmed"
+          ? await nextReview(saved.entry_id, saved.revision).catch(() => null)
+          : null;
+      const recorded = {
+        ...saved,
+        recorded: true,
+        ...(next ? { next_review: next } : {}),
+      };
       try {
         const b = await combined(),
           budget = b.c?.state.budget;
@@ -72,8 +83,7 @@ export function POST(req: Request) {
         );
         const costs = await report(b, true).catch(() => null);
         return {
-          ...saved,
-          ...(saved.entry_id && !saved.plan_id && saved.execution_status==='confirmed' ? {next_review:{entry_id:saved.entry_id,after_readback:'完成全部记账和回读后调用 claim_reviews，若有待办，按冻结资料评价后调用 seal_review，再回读 get_review。仅伙伴点评，不再提交交易。'}} : {}),
+          ...recorded,
           budget: {
             receipt,
             remainingFen: budget?.remainingFen,
@@ -83,7 +93,7 @@ export function POST(req: Request) {
         };
       } catch {
         return {
-          ...saved,
+          ...recorded,
           projectionStatus: "已保存，请重新读取预算，勿重复提交",
         };
       }

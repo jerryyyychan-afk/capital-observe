@@ -13,7 +13,7 @@ const capital=async()=>{const r=await fetch(base+'/api/state',{headers:owner});a
 const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date());
 const before=await capital();
 const list=(await rpc('tools/list')).body.result.tools;
-assert.equal(list.length,21);
+assert.equal(list.length,24);
 for(const name of ['read_config_execution','create_execution_entry','manage_recurring_plan'])assert(list.find(t=>t.name===name).inputSchema.properties.asset.enum.includes('DIVIDEND'));
 assert(list.find(t=>t.name==='update_execution_entry').inputSchema.properties.changes.properties.asset.enum.includes('DIVIDEND'));
 for(const name of ['create_execution_entry','update_execution_entry','manage_recurring_plan']){
@@ -30,6 +30,7 @@ r=await read({entry_id:first.entry_id,include_history:true});assert.equal(r.entr
 const plan=(await write('manage_recurring_plan',{action:'create',asset:'DIVIDEND',amount_yuan:'10',start_date:today,frequency:'daily',skip_dates:[]})).structuredContent;assert.equal(plan.ok,true);
 r=await read({plan_id:plan.plan_id});assert.equal(r.entries.length,1);assert.equal(r.days[0].netMinor,'1000');assert.equal(r.entries[0].executionStatus,'recorded');assert.equal(r.entries[0].sourceLabel,'按计划自动记录');assert.equal(r.recurringRecordPolicy.requiresDailyConfirmation,false);assert.equal(r.automaticDays[0].netMinor,'1000');
 const auto=r.entries[0];
+assert.equal((await call('claim_reviews',{entry_id:auto.id})).structuredContent.job,null);
 const dup=(await write('create_execution_entry',{asset:'DIVIDEND',side:'buy',date:today,amount_yuan:'10',execution_status:'confirmed',plan_id:plan.plan_id})).structuredContent;assert.equal(dup.code,'ENTRY_EXISTS');assert.equal(dup.existing_entry_id,auto.id);
 assert.equal((await write('update_execution_entry',{entry_id:auto.id,reason:'Synthetic amount correction',changes:{amount_yuan:'12'}})).structuredContent.ok,true);
 r=await read({plan_id:plan.plan_id});assert.equal(r.days[0].netMinor,'1200');assert.equal(r.automaticDays.length,0);

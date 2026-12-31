@@ -187,4 +187,23 @@
     gap: var(--space-3);
   }
 }
-@media(max-width:650px){.duel-score{font-size:var(--font-display)}}
+@media (max-width: 650px) {
+  .duel-score {
+    font-size: var(--font-display);
+  }
+}
+.research-data details,
+.research-line {
+  padding-block: var(--space-3);
+  border-top: 1px solid #ffffff20;
+}
+.research-data > small {
+  margin-block: var(--space-3);
+}
+.research-line {
+  line-height: var(--leading-copy);
+  overflow-wrap: anywhere;
+}
+.research-line a {
+  color: var(--theme-accent);
+}

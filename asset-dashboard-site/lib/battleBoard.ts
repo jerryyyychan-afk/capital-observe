@@ -9,9 +9,13 @@ import {
   local,
   now,
   plus,
-  quotes,
-  observations,
 } from "./battle";
+import { marketSnapshot, readMarket, writeMarket } from "./market";
+import {
+  coverage as evidence,
+  holiday,
+  benchmark,
+} from "../shared/src/research.ts";
 import { combined } from "./portfolio";
 import { runtime } from "./server";
 import { settingsAt } from "./domain";
@@ -38,10 +42,10 @@ async function build(detail: boolean, save = false): Promise<Board> {
   const stamp = now(),
     today = local(stamp),
     owner = await scope();
-  const [{ c, e }, events, prices, links] = await Promise.all([
+  const [{ c, e }, events, { prices, data }, links] = await Promise.all([
     combined(today),
     records(),
-    quotes(stamp),
+    marketSnapshot(stamp),
     db
       .prepare(
         "SELECT payload FROM cost_events WHERE kind='adjustment' AND day<=? ORDER BY version",
@@ -51,8 +55,8 @@ async function build(detail: boolean, save = false): Promise<Board> {
   ]);
   const tape: Tape = {};
   for (const q of prices) {
-    const a = q.asset as keyof typeof symbols;
-    if (!Object.hasOwn(symbols, a)) continue;
+    const a = q.asset;
+    if (a !== "DIVIDEND" && !Object.hasOwn(symbols, a)) continue;
     (tape[a] ??= new Map()).set(q.date, {
       date: q.date,
       price: q.price,
@@ -61,8 +65,24 @@ async function build(detail: boolean, save = false): Promise<Board> {
       fx: q.fx,
       fxDate: q.fxDate,
       closed: q.closed,
-      series: symbols[a] + " · 价格",
+      series: (a === "DIVIDEND" ? benchmark : symbols[a]) + " · 价格",
     });
+  }
+  // Dividend has no separate close-feed task. Never skip an unconfirmed missing quote.
+  if (tape.DIVIDEND) {
+    const first = tape.DIVIDEND.keys().next().value;
+    for (let d = first; d && d <= today; d = nextDay(d)) {
+      if (
+        !tape.DIVIDEND.has(d) &&
+        (holiday(d, false) || tape.CSI300?.get(d)?.closed)
+      )
+        tape.DIVIDEND.set(d, {
+          date: d,
+          closed: true,
+          version: 0,
+          source: "CN",
+        });
+    }
   }
   const dated = (t: Trade) => {
     let d = t.priceDate ?? tradeDay(t);
@@ -108,9 +128,9 @@ async function build(detail: boolean, save = false): Promise<Board> {
       ? (
           await db
             .prepare(
-              "SELECT id,case_id,created,payload FROM battle_results WHERE case_id LIKE ? ORDER BY created DESC",
+              "SELECT id,case_id,created,payload FROM battle_results WHERE substr(case_id,1,65)=? ORDER BY created DESC",
             )
-            .bind(owner + ":%")
+            .bind(owner + ":")
             .all<any>()
         ).results
       : [];
@@ -151,13 +171,15 @@ async function build(detail: boolean, save = false): Promise<Board> {
                 : "已封存"
             : stamp >= plus(input.first, 86400)
               ? "超时 · 未计分"
-              : settings.BATTLE_REVIEW === "off"
-                ? "评审已暂停"
-                : ev.error
-                  ? "等待重试"
-                  : ev.until > stamp
-                    ? "评估中"
-                    : "等待评估";
+              : stamp > ev.deadline
+                ? "已过 15 分钟 · 未计分"
+                : settings.BATTLE_REVIEW === "off"
+                  ? "评审已暂停"
+                  : ev.error
+                    ? "等待重试"
+                    : ev.until > stamp
+                      ? "评估中"
+                      : "等待评估";
     const row: Duel = {
       id: t.id,
       created: ev?.created ?? t.createdAt,
@@ -216,7 +238,7 @@ async function build(detail: boolean, save = false): Promise<Board> {
         .filter((r) => r.case_id === id)
         .map((r) => ({ created: r.created, ...JSON.parse(r.payload) }));
     }
-    if (save && updates.length < 40)
+    if (save)
       for (const result of row.results) {
         if (result.d == null) continue;
         const payload = JSON.stringify({
@@ -242,7 +264,8 @@ async function build(detail: boolean, save = false): Promise<Board> {
       }
     cases.push(row);
   }
-  if (updates.length) await db.batch(updates);
+  for (let i = 0; i < updates.length; i += 40)
+    await db.batch(updates.slice(i, i + 40));
   const grouped = new Map<string, string[]>();
   for (const x of cases.filter((x) => x.kind === "research")) {
     const k = [x.day, x.asset, x.side, x.rate].join("/");
@@ -250,15 +273,12 @@ async function build(detail: boolean, save = false): Promise<Board> {
     x.group.push(x.id);
     grouped.set(k, x.group);
   }
-  const coverage = assets.map((asset) => {
-    const qs = prices.filter((q) => q.asset === asset && !q.closed);
-    return {
-      asset,
-      date: qs.at(-1)?.date,
-      count: qs.length,
-      missing: [...observations(asset, qs).missing, "可核实发布时间"],
-    };
-  });
+  const coverage = detail
+    ? assets.map((asset) => {
+        const { facts, ...view } = evidence(asset, prices, data, stamp);
+        return view;
+      })
+    : [];
   const check = await db
     .prepare(
       "SELECT max(created) stamp FROM battle_audit WHERE job=? AND reason='检查完成'",
@@ -305,6 +325,17 @@ export async function settleDue() {
   return "ok";
 }
 export async function battleCall(name: string, args: any): Promise<unknown> {
+  if (name === "write_market_research") {
+    const saved = await writeMarket(args);
+    return {
+      ...saved,
+      settlement: saved.success
+        ? await settleDue().catch(() => "pending")
+        : "unchanged",
+    };
+  }
+  if (name === "get_research_coverage" || name === "read_market_research")
+    return readMarket(name, args);
   if (name === "claim_reviews") {
     const settlement = args.entry_id
       ? undefined

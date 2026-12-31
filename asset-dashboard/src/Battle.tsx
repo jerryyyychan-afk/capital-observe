@@ -629,12 +629,60 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
           认可度衡量第 60 个交易日用户路径严格胜过原状的概率，50% 起为支持。路径差绝对值小于 0.10%
           为平局。现金按活期年化复利和实际自然日计，美股按两端汇率换算。仅使用站点价格基准，缺行情不跳日。
         </p>
-        {b.coverage.map((v) => (
-          <p key={v.asset}>
-            {names[v.asset]} · {v.count} 日 · 截至 {v.date ?? '—'} · 缺{' '}
-            {v.missing.map((k) => titles[k] ?? k).join('、')}
-          </p>
-        ))}
+        <details className="research-data">
+          <summary>
+            研究数据覆盖 · {b.coverage.filter((v) => v.ready).length}/{b.coverage.length} 类可评审
+          </summary>
+          <small>
+            北京时间 · 仅表示市场证据是否齐全。无精确发布时间时按站点首次入库使用。中证红利采用
+            000922 价格指数，不含红利再投资。
+          </small>
+          {b.coverage.map((v) => (
+            <details key={v.asset}>
+              <summary>
+                {v.asset === 'DIVIDEND' ? '中证红利' : names[v.asset]}　{v.available.length}/
+                {v.required.length}　
+                {v.ready
+                  ? '可评审'
+                  : [
+                      ...v.missing.map((k) => '缺少' + titles[k]),
+                      ...v.stale.map((k) => titles[k] + '过期'),
+                    ].join('、')}
+              </summary>
+              {v.required.map((k) => {
+                const f = v.indicators[k];
+                return (
+                  <div className="research-line" key={k}>
+                    <div>
+                      <b>{titles[k]}</b>　
+                      {f ? (f.unit === 'ratio' ? pct(f.value) : f.value + ' ' + f.unit) : '—'}　
+                      {v.reasons[k] ?? '有效'}
+                    </div>
+                    {f && (
+                      <>
+                        <small>
+                          {f.series_id} {f.basis} {f.window} · 观测 {bj(f.observed)} · 采集{' '}
+                          {bj(f.collected)} · 入库 {bj(f.acquired)}
+                        </small>
+                        <small>
+                          发布 {f.published ? bj(f.published) : '未提供'} · 有效至{' '}
+                          {bj(f.valid_until)} · v{f.version} ·{' '}
+                          {f.source.startsWith('https://') ? (
+                            <a href={f.source} target="_blank" rel="noopener noreferrer">
+                              {f.source_name} ↗
+                            </a>
+                          ) : (
+                            f.source_name
+                          )}
+                        </small>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </details>
+          ))}
+        </details>
         <details>
           <summary>研究档案 · 只读</summary>
           <pre>{b.profile ? JSON.stringify(b.profile, null, 2) : '未加载'}</pre>

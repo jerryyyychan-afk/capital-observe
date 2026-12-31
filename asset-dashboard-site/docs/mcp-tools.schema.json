@@ -57,7 +57,7 @@
     },
     {
       "name": "create_execution_entry",
-      "description": "用户授权后在现有独立账本创建一笔买入或卖出（赎回），人民币元；不下单、不扣款、不修改实际资产。必须先读修订号，成功后按返回ID再次回读。自动定投已入账且计入汇总，无需逐笔确认。关联定投必须带plan_id；若该日记录已存在，返回existing_entry_id，只有用户要求更正时才调用update_execution_entry，不能重复新增。失败不得称保存成功。已确认手动买卖在整批回读完成后按 next_review 领取研究点评，评审失败不重记。",
+      "description": "用户授权后在现有独立账本创建一笔买入或卖出（赎回），人民币元；不下单、不扣款、不修改实际资产。必须先读修订号，成功后按返回ID再次回读。自动定投已入账且计入汇总，无需逐笔确认。关联定投必须带plan_id；若该日记录已存在，返回existing_entry_id，只有用户要求更正时才调用update_execution_entry，不能重复新增。失败不得称保存成功。手动买卖整批记账、逐笔回读后，同一轮按每笔 next_review 调用 claim_reviews({entry_id})，据冻结资料 seal_review，再用 get_review 核对回执后统一反馈，无需二次确认。失败先回读，严禁重记。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -148,7 +148,7 @@
     },
     {
       "name": "update_execution_entry",
-      "description": "用户要求更正时按记录ID修改日期、金额、备注、净值或撤销，保留历史。先回读记录及修订号。自动定投无需每天确认；漏扣可撤销，金额不符可直接修改原记录。原计划日期保留作去重键，更正date仅改变实际记录日期。不改实际资产。重试复用原幂等键。",
+      "description": "用户要求更正时按记录ID修改日期、金额、备注、净值或撤销，保留历史。先回读记录及修订号。自动定投无需每天确认；漏扣可撤销，金额不符可直接修改原记录。原计划日期保留作去重键，更正date仅改变实际记录日期。不改实际资产。重试复用原幂等键。回读整批后如有 next_review，同轮按指引领取、封存和核验。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -342,6 +342,248 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "write_market_research",
+      "description": "已授权日报批量保存公开研究指标。只写已核实、可追溯的观测，不填示例，不明发布时间填 null。相同 batch_id 必须原样重试。写后用 read_market_research 按批次核实，不触碰交易。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "maxLength": 96
+          },
+          "observations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "series_id": {
+                  "type": "string",
+                  "enum": [
+                    "CSI300_PE_PERCENTILE",
+                    "CSI300_PB_PERCENTILE",
+                    "CN10Y",
+                    "SP500_FORWARD_PE",
+                    "NASDAQ100_PE",
+                    "US10Y",
+                    "US10Y_REAL",
+                    "VIX",
+                    "DXY",
+                    "XAUUSD",
+                    "DIVIDEND_CLOSE",
+                    "DIVIDEND_YIELD",
+                    "US_HY_OAS",
+                    "SP500_EPS_FORWARD",
+                    "SP500_EPS_REVISION"
+                  ]
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 20,
+                  "description": "百分数用 %，倍用 x，指数用 points，利差用 bp，金价用 USD/oz，预期 EPS 用 USD、USD/share 或 points。"
+                },
+                "observed_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "maxLength": 35
+                },
+                "published_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "maxLength": 35
+                },
+                "collected_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "maxLength": 35
+                },
+                "source_name": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "source_url": {
+                  "type": "string",
+                  "maxLength": 700,
+                  "format": "uri"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "verified"
+                  ]
+                },
+                "frequency": {
+                  "type": "string",
+                  "enum": [
+                    "daily",
+                    "weekly"
+                  ],
+                  "default": "daily"
+                },
+                "basis": {
+                  "type": "string",
+                  "enum": [
+                    "static",
+                    "ttm",
+                    "forward",
+                    "000922"
+                  ],
+                  "description": "PE 必填，标普只接受 forward。中证红利两项必填 000922。"
+                },
+                "window": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "description": "PE/PB 分位必填，窗口如 10Y、120M、250D。"
+                }
+              },
+              "required": [
+                "series_id",
+                "value",
+                "unit",
+                "observed_at",
+                "collected_at",
+                "source_name",
+                "source_url",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "batch_id",
+          "observations"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "read_market_research",
+      "description": "读取截止 as_of 当时可得的市场研究及版本。默认每指标最新有效值，latest_only=false 返回各观测日，include_history=true 含修订。按 batch_id 可核验回执。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "enum": [
+              "CSI300",
+              "GOLD",
+              "SP500",
+              "NASDAQ100",
+              "DIVIDEND"
+            ]
+          },
+          "series_id": {
+            "type": "string",
+            "enum": [
+              "CSI300_PE_PERCENTILE",
+              "CSI300_PB_PERCENTILE",
+              "CN10Y",
+              "SP500_FORWARD_PE",
+              "NASDAQ100_PE",
+              "US10Y",
+              "US10Y_REAL",
+              "VIX",
+              "DXY",
+              "XAUUSD",
+              "DIVIDEND_CLOSE",
+              "DIVIDEND_YIELD",
+              "US_HY_OAS",
+              "SP500_EPS_FORWARD",
+              "SP500_EPS_REVISION"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD，有效公历日期"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD，有效公历日期"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 35
+          },
+          "batch_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "latest_only": {
+            "type": "boolean"
+          },
+          "include_history": {
+            "type": "boolean"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_research_coverage",
+      "description": "日报采集前核查五类资产所需指标、缺项、过期、数据口径、自动计算值和研究可评状态。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "enum": [
+              "CSI300",
+              "GOLD",
+              "SP500",
+              "NASDAQ100",
+              "DIVIDEND"
+            ]
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 35
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false
       }

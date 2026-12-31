@@ -95,7 +95,7 @@ export const executionTools = [
   {
     name: 'create_execution_entry',
     description:
-      '用户授权后在现有独立账本创建一笔买入或卖出（赎回），人民币元；不下单、不扣款、不修改实际资产。必须先读修订号，成功后按返回ID再次回读。自动定投已入账且计入汇总，无需逐笔确认。关联定投必须带plan_id；若该日记录已存在，返回existing_entry_id，只有用户要求更正时才调用update_execution_entry，不能重复新增。失败不得称保存成功。已确认手动买卖在整批回读完成后按 next_review 领取研究点评，评审失败不重记。',
+      '用户授权后在现有独立账本创建一笔买入或卖出（赎回），人民币元；不下单、不扣款、不修改实际资产。必须先读修订号，成功后按返回ID再次回读。自动定投已入账且计入汇总，无需逐笔确认。关联定投必须带plan_id；若该日记录已存在，返回existing_entry_id，只有用户要求更正时才调用update_execution_entry，不能重复新增。失败不得称保存成功。手动买卖整批记账、逐笔回读后，同一轮按每笔 next_review 调用 claim_reviews({entry_id})，据冻结资料 seal_review，再用 get_review 核对回执后统一反馈，无需二次确认。失败先回读，严禁重记。',
     inputSchema: object({ ...common, ...entryFields, plan_id: id }, [
       ...required,
       'asset',
@@ -109,7 +109,7 @@ export const executionTools = [
   {
     name: 'update_execution_entry',
     description:
-      '用户要求更正时按记录ID修改日期、金额、备注、净值或撤销，保留历史。先回读记录及修订号。自动定投无需每天确认；漏扣可撤销，金额不符可直接修改原记录。原计划日期保留作去重键，更正date仅改变实际记录日期。不改实际资产。重试复用原幂等键。',
+      '用户要求更正时按记录ID修改日期、金额、备注、净值或撤销，保留历史。先回读记录及修订号。自动定投无需每天确认；漏扣可撤销，金额不符可直接修改原记录。原计划日期保留作去重键，更正date仅改变实际记录日期。不改实际资产。重试复用原幂等键。回读整批后如有 next_review，同轮按指引领取、封存和核验。',
     inputSchema: object(
       {
         ...common,

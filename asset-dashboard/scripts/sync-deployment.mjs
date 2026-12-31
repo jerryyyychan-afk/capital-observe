@@ -14,7 +14,7 @@ for (const dir of ['src', 'server'])
   mkdirSync(path.join(target, 'shared', dir), { recursive: true });
 for (const file of [
   'App.tsx',
-  'battle.ts','Battle.tsx','battle.css',
+  'research.ts','battle.ts','Battle.tsx','battle.css',
   'Vault.tsx',
   'GameShelf.tsx',
   'steamCatalog.ts',
@@ -75,7 +75,7 @@ cpSync(path.join(root, 'UI_SPEC.md'), path.join(target, 'UI_SPEC.md'));
 mkdirSync(path.join(target, 'docs'), { recursive: true });
 for (const name of [
   'MCP_V2.md',
-  'mcp-tools.schema.json',
+  'mcp-tools.schema.json','MARKET_RESEARCH.md',
   'CONFIG_EXECUTION.md',
   'execution-api.schema.json',
   'DAILY_EXECUTION_HANDOFF.md',
@@ -92,7 +92,7 @@ for (const name of [
   'shelf.test.ts',
   'execution.test.ts',
   'execution-mcp.test.ts',
-  'mcp.test.ts','portfolio.test.ts','battle.test.ts',
+  'mcp.test.ts','portfolio.test.ts','battle.test.ts','research.test.ts',
   'supplemental.test.ts',
 ])
   cpSync(path.join(root, 'tests', name), path.join(target, 'shared/tests', name));
