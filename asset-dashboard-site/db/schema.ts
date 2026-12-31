@@ -28,3 +28,15 @@ export const costEvents=sqliteTable('cost_events',{
 export const costDaily=sqliteTable('cost_daily',{
  id:text('id').primaryKey(),payload:text('payload').notNull(),ledger:integer('ledger').notNull(),market:integer('market').notNull()
 });
+
+// One private workspace per deployment. The event is the transactional outbox.
+// Only leases change in-place. Inputs, decisions and settlement revisions are append-only.
+export const battleProfiles=sqliteTable('battle_profiles',{id:text('id').primaryKey(),payload:text('payload').notNull(),created:text('created').notNull()});
+export const battleEvents=sqliteTable('battle_events',{
+ id:text('id').primaryKey(), owner:text('owner').notNull(), entry:text('entry').notNull(),rev:integer('rev').notNull(),kind:text('kind').notNull(),
+ created:text('created').notNull(), deadline:text('deadline').notNull(), active:integer('active').notNull(),
+ frozen:text('frozen').notNull(),digest:text('digest').notNull(),lease:text('lease'),until:text('until'),attempts:integer('attempts').notNull().default(0),error:text('error')
+});
+export const battleReviews=sqliteTable('battle_reviews',{id:text('id').primaryKey(),job:text('job').notNull().unique(),created:text('created').notNull(),payload:text('payload').notNull(),signature:text('signature').notNull(),receipt:text('receipt').notNull().unique()});
+export const battleAudit=sqliteTable('battle_audit',{id:text('id').primaryKey(),job:text('job').notNull(),created:text('created').notNull(),reason:text('reason').notNull()});
+export const battleResults=sqliteTable('battle_results',{id:text('id').primaryKey(),caseId:text('case_id').notNull(),horizon:integer('horizon').notNull(),created:text('created').notNull(),payload:text('payload').notNull()});

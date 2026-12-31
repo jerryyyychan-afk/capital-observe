@@ -1,0 +1,645 @@
+import React, { useState, useEffect, useRef, useId } from 'react';
+import { createPortal } from 'react-dom';
+import { Swords, ArrowLeft, ChevronRight } from 'lucide-react';
+import { GlassLens } from './interactions';
+import { ASSET_NAMES as names, type Trade, type Asset } from './execution';
+import { automatic, amount } from './budget';
+import {
+  eligible,
+  stance,
+  probability,
+  titles,
+  horizon,
+  calibration,
+  type Board,
+  type Duel,
+  type Price,
+} from './battle.ts';
+import './battle.css';
+
+const cash = (fen?: number | null) =>
+  fen == null
+    ? '—'
+    : '¥' +
+      (fen / 100).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (n?: number | null) => (n == null ? '—' : (n * 100).toFixed(2) + '%');
+const bj = (t?: string) =>
+  t ? new Date(Date.parse(t) + 28800000).toISOString().slice(0, 19).replace('T', ' ') : '—';
+const side = (s: string) => (s === 'sell' ? '卖出' : '买入');
+const route = (x: Duel) => (x.side === 'sell' ? '持现 vs 继续持有' : '持有 vs 等额现金');
+const opinion = (x: Duel) =>
+  x.bp == null ? x.status : '认可度 ' + probability(x.bp) + ' · ' + stance(x.bp);
+const title = (x: Duel) => names[x.asset] + ' · ' + side(x.side);
+export function useBoard(compact = false, revision?: number) {
+  const [data, set] = useState<Board>(),
+    [error, fail] = useState(false);
+  useEffect(() => {
+    if (compact && revision == null) return;
+    const c = new AbortController();
+    let timer: number;
+    async function read() {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      try {
+        const r = await fetch('/api/battle' + (compact ? '?compact=1' : ''), {
+          cache: 'no-store',
+          signal: c.signal,
+        });
+        if (!r.ok) throw Error();
+        const b: Board = await r.json();
+        if (!c.signal.aborted) {
+          set(b);
+          fail(false);
+          if (b.cases.some((x) => ['等待评估', '评估中', '等待重试'].includes(x.status)))
+            timer = window.setTimeout(read, 30000);
+        }
+      } catch {
+        if (!c.signal.aborted) fail(true);
+      }
+    }
+    read();
+    document.addEventListener('visibilitychange', read);
+    return () => {
+      clearTimeout(timer);
+      c.abort();
+      document.removeEventListener('visibilitychange', read);
+    };
+  }, [revision, compact]);
+  return { data, error };
+}
+export function BattleAmount({
+  entries,
+  board,
+  children,
+}: {
+  entries: Trade[];
+  board: ReturnType<typeof useBoard>;
+  children: React.ReactNode;
+}) {
+  const items = entries.filter(eligible);
+  if (!items.length) return <>{children}</>;
+  return (
+    <Amount
+      items={items}
+      auto={entries.filter(automatic).reduce((n, t) => n + amount(t), 0)}
+      board={board}
+    >
+      {children}
+    </Amount>
+  );
+}
+function Amount({
+  items,
+  auto,
+  board,
+  children,
+}: {
+  items: Trade[];
+  auto: number;
+  board: ReturnType<typeof useBoard>;
+  children: React.ReactNode;
+}) {
+  const [mode, show] = useState(0),
+    timer = useRef<number>(0),
+    button = useRef<HTMLButtonElement>(null),
+    pop = useRef<HTMLDivElement>(null),
+    id = useId();
+  const close = () => {
+    clearTimeout(timer.current);
+    show(0);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!mode) return;
+    const box = pop.current!,
+      trigger = button.current!;
+    const place = () => {
+      const r = trigger.getBoundingClientRect(),
+        w = box.offsetWidth,
+        h = box.offsetHeight;
+      box.style.left =
+        Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+      box.style.top =
+        Math.max(
+          8,
+          Math.min(
+            innerHeight - h - 8,
+            r.bottom + 8 + h > innerHeight ? r.top - h - 8 : r.bottom + 8,
+          ),
+        ) + 'px';
+    };
+    place();
+    if (mode === 2) box.querySelector('button')?.focus({ preventScroll: true });
+    function outside(e: Event) {
+      if (!box.contains(e.target as Node) && !trigger.contains(e.target as Node)) close();
+    }
+    function esc(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        trigger.focus({ preventScroll: true });
+        close();
+      }
+    }
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', esc);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', esc);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [mode, board.data]);
+  const go = (ids: string[]) => {
+    close();
+    window.dispatchEvent(new CustomEvent('show-duel', { detail: ids }));
+  };
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="duel-trigger text-button"
+        aria-haspopup="dialog"
+        aria-expanded={mode === 2}
+        aria-describedby={mode === 1 ? id : undefined}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse' && !mode)
+            timer.current = window.setTimeout(() => show(1), 250);
+        }}
+        onPointerLeave={() => {
+          if (mode !== 2) close();
+        }}
+        onFocus={() => {
+          if (!mode) show(1);
+        }}
+        onBlur={() => {
+          if (mode === 1) close();
+        }}
+        onClick={() => {
+          clearTimeout(timer.current);
+          show(mode === 2 ? 0 : 2);
+        }}
+      >
+        {children}
+      </button>
+      {mode > 0 &&
+        createPortal(
+          <div
+            id={id}
+            ref={pop}
+            className="duel-pop"
+            role={mode === 2 ? 'dialog' : 'tooltip'}
+            aria-label={mode === 2 ? '逐笔评价' : undefined}
+          >
+            {items.length > 1 && (
+              <strong>
+                {names[items[0].asset]} · {items.length} 笔手动记录
+              </strong>
+            )}
+            {items.slice(0, 3).map((t) => {
+              const x = board.data?.cases.find((v) => v.id === t.id);
+              return (
+                <div key={t.id}>
+                  <b>
+                    {board.error
+                      ? '评价读取失败'
+                      : x
+                        ? opinion(x)
+                        : board.data
+                          ? '暂无评价'
+                          : '正在读取…'}
+                  </b>
+                  <small>
+                    {bj(t.createdAt).slice(11)} · {side(t.type)} {cash(amount(t))}
+                  </small>
+                  {x && (
+                    <>
+                      <small>
+                        T+60 · {route(x)} · {x.kind === 'research' ? '研究点评' : '仅回放'}
+                      </small>
+                      <span>{x.reason}</span>
+                    </>
+                  )}
+                  {mode === 2 && (
+                    <button onClick={() => go([t.id])}>
+                      查看对决 <ChevronRight size={13} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            {!!auto && <small>自动定投 {cash(auto)} · 不参赛</small>}
+            {items.length > 3 &&
+              (mode === 2 ? (
+                <button onClick={() => go(items.map((t) => t.id))}>
+                  查看全部 {items.length} 笔
+                </button>
+              ) : (
+                <small>点击查看全部</small>
+              ))}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+const price = (p?: Price) =>
+  p
+    ? [
+        p.date,
+        p.series,
+        p.price,
+        p.fx ? '汇率 ' + p.fx + ' · ' + p.fxDate : '',
+        p.source,
+        'v' + p.version,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : '—';
+function Detail({ x }: { x: Duel }) {
+  const ev = x.history?.[0],
+    input = ev?.input,
+    original = x.history?.find((e) => e.review_id === x.reviewId),
+    r = original?.review?.result;
+  return (
+    <div className="duel-detail">
+      <strong>
+        {title(x)} {cash(x.rawFen)} · {x.status}
+      </strong>
+      <small>
+        交易 {x.id} · {bj(x.created)} 北京时间 ·{' '}
+        {input?.channel === 'chat' ? '对话' : input?.channel === 'web' ? '网页' : '历史账本'}
+      </small>
+      {x.transfer && (
+        <p>
+          渠道迁移 {cash(x.transfer.fen)} · 净变化 {cash(x.fen)} · 间隔 {x.transfer.days} 天 ·{' '}
+          {x.side === 'sell' ? '离场相对持有 ' + pct(x.transfer.d) : '迁移差额见原卖出'} · 关联{' '}
+          {x.transfer.other}
+        </p>
+      )}
+      {x.reused != null && <p>沿用原金额 {cash(x.reused)} 的点评，未重新抽取意见。</p>}
+      {(x.group?.length ?? 0) > 1 && (
+        <p>同方向拆单 {x.group!.length} 笔 · 本笔独立展示，研究期无计分首判</p>
+      )}
+      {r ? (
+        <>
+          <b>
+            {opinion(x)} · {x.side === 'sell' ? '卖出后持现' : '买入后持有'}在第 60
+            个交易日胜过原状的概率
+          </b>
+          {r.evidence.map((f: any) => (
+            <p key={f.field}>
+              {titles[f.field] ?? f.field} · {f.text}
+            </p>
+          ))}
+          <p>最强反证　{r.counterpoint}</p>
+          <p>配置　{r.fit.reason}</p>
+          <p>执行　{r.execution.reason}</p>
+          <small>
+            {original.review.source} ·{' '}
+            {original.review.channel === 'chat' ? '按笔领取' : '队列领取'} · 模型{' '}
+            {original.review.model} · 推理 {original.review.reasoning} · 封存 {bj(x.sealed)} · 回执{' '}
+            {x.reviewId}
+          </small>
+        </>
+      ) : (
+        <p>{x.reason}</p>
+      )}
+      {input && (
+        <>
+          <small>
+            资料截止 {bj(input.cutoff)} · 研究参考截止 {bj(ev.deadline)} · 蓝图{' '}
+            {input.blueprint ?? '—'} · 快照 {input.snapshot ?? '—'} · 事前讨论未知
+          </small>
+          <p>
+            缺项　
+            {Array.from(new Set<string>([...input.missing, ...(r?.missing ?? [])]))
+              .map((k) => titles[k] ?? k)
+              .join('、') || '无'}
+          </p>
+        </>
+      )}
+      <p>
+        起点 {x.day}
+        {x.estimated ? '（按记录日估算）' : ''} · 活期年化 {pct(x.rate)} · 不含费用及跟踪误差
+      </p>
+      {x.results.map((p) => (
+        <details key={p.h}>
+          <summary>
+            T+{p.h}
+            {p.h === 60 ? ' 主赛' : ' 观察'}　
+            {p.reason ?? p.day + '　相对原状 ' + pct(p.d) + '　' + cash(p.d! * x.fen)}
+          </summary>
+          <p>
+            用户 {pct(p.user)} · 原状 {pct(p.hold)} · 现金 {pct(p.cash)} · 自然日 {p.days ?? '—'}
+          </p>
+          <small>
+            {price(p.from)} → {price(p.to)}
+          </small>
+        </details>
+      ))}
+      <details>
+        <summary>冻结输入与修订历史 · {x.history?.length ?? 0} 版</summary>
+        <pre>{JSON.stringify({ versions: x.history, settlements: x.archive }, null, 2)}</pre>
+      </details>
+    </div>
+  );
+}
+
+function Records({ data, ids }: { data: Board; ids: string[] }) {
+  const [filters, set] = useState<string[]>([]),
+    [limit, more] = useState(20);
+  const columns = ['年份', '资产', '动作', '立场', '状态', '分歧'];
+  const values = (x: Duel) => [
+    x.recorded.slice(0, 4),
+    names[x.asset],
+    side(x.side),
+    x.bp == null ? '未评分' : stance(x.bp),
+    x.status,
+    '不计分',
+  ];
+  const rows = data.cases.filter(
+    (x) => ids.includes(x.id) || (!ids.length && x.kind !== 'replay' && x.kind !== 'transfer'),
+  );
+  const visible = rows.filter((x) => values(x).every((v, i) => !filters[i] || filters[i] === v));
+  return (
+    <section className="panel">
+      <div className="bp-line">
+        <h2>对决记录</h2>
+        <small>{visible.length} 笔</small>
+      </div>
+      <div className="duel-filters">
+        {columns.map((label, i) => (
+          <select
+            key={label}
+            aria-label={label}
+            value={filters[i] ?? ''}
+            onChange={(e) => {
+              const a = filters.slice();
+              a[i] = e.target.value;
+              set(a);
+              more(20);
+            }}
+          >
+            <option value="">全部{label}</option>
+            {Array.from(new Set(rows.map((v) => values(v)[i]))).map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+            {i === 5 && <option>有效分歧</option>}
+          </select>
+        ))}
+      </div>
+      {!visible.length && <p>暂无匹配的对决记录</p>}
+      {visible.slice(0, limit).map((x) => {
+        const p = horizon(x);
+        return (
+          <details key={x.id} open={ids.length === 1} className="duel-record">
+            <summary>
+              <span>
+                {title(x)}
+                <small>
+                  {x.recorded} · {cash(x.rawFen)}
+                </small>
+              </span>
+              <span>
+                {opinion(x)}
+                <small>{route(x)}</small>
+              </span>
+              <span>
+                {p?.d == null ? (p?.reason ?? '迁移不计分') : '路径差 ' + pct(p.d)}
+                <small>
+                  {p?.day
+                    ? 'T+60 · ' + p.day + ' · ' + cash(p.d! * x.fen)
+                    : x.estimated
+                      ? '起价日待核实'
+                      : 'T+60 待验证'}
+                </small>
+              </span>
+              <ChevronRight size={16} />
+            </summary>
+            <Detail x={x} />
+          </details>
+        );
+      })}
+      {limit < visible.length && <button onClick={() => more(limit + 20)}>查看更多</button>}
+    </section>
+  );
+}
+export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
+  const { data: b, error } = useBoard(),
+    [replay, change] = useState(false);
+  if (error || !b)
+    return (
+      <section className="panel">{error ? '暂时无法读取对决记录' : '正在核对评审和行情…'}</section>
+    );
+  const s = b.summary,
+    year = b.today.slice(0, 4),
+    rows = b.cases.filter((x) => x.kind === 'research' && x.recorded.startsWith(year));
+  const latest = rows.filter((x) => x.sealed).sort((a, b) => b.sealed!.localeCompare(a.sealed!))[0];
+  const done = b.cases
+    .filter((x) => horizon(x)?.d != null)
+    .sort((a, b) => horizon(a)!.day!.localeCompare(horizon(b)!.day!));
+  const oldest = rows
+    .filter((x) => !x.sealed && ['评估中', '等待评估', '等待重试'].includes(x.status))
+    .sort((a, b) => a.created.localeCompare(b.created))[0];
+  const metrics = [
+    ['平局', s.tie],
+    ['共同正确', s.both],
+    ['共同失误', s.wrong],
+    ['待验证', s.wait],
+    ['缺席', '—'],
+    ['分歧率', pct(s.disagreement)],
+    ['采纳 AI 差额', s.n ? cash(s.edge) : '—'],
+  ];
+  return (
+    <div className="duel">
+      {ids.length ? (
+        <button onClick={back}>
+          <ArrowLeft size={16} />
+          返回配置执行
+        </button>
+      ) : (
+        <>
+          <div className="segmented">
+            <GlassLens grouped />
+            {['本赛季', '历史回放'].map((v, i) => (
+              <button
+                key={v}
+                className={replay === !!i ? 'selected' : ''}
+                aria-pressed={replay === !!i}
+                onClick={() => change(!!i)}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+          {replay ? (
+            <section className="panel">
+              <h2>历史回放</h2>
+              <p>
+                {b.cases.length} 笔手动记录 · {done.length} 笔有 T+60
+                结果。按交易当时的活期假设对照，不补写历史判断。
+              </p>
+            </section>
+          ) : (
+            <>
+              <section className="panel duel-head">
+                <div className="bp-line">
+                  <b>{year} 赛季　·　研究版</b>
+                  <small>正式赛季未开启</small>
+                </div>
+                <div className="duel-score">
+                  你赢 {s.win}
+                  <Swords size={30} />
+                  AI 赢 {s.loss}
+                </div>
+                <p>
+                  暂无有效分歧。仅统计 T+60 到期且差异显著的正式分歧。正式成绩从验收上线时刻起算。
+                </p>
+                <div className="duel-metrics">
+                  {metrics.map(([label, value]) => (
+                    <div key={label}>
+                      <small>{label}</small>
+                      <strong>{value}</strong>
+                    </div>
+                  ))}
+                </div>
+              </section>
+              <section className="panel">
+                <h2>赛程与走势</h2>
+                <div className="duel-schedule">
+                  {[
+                    ['最近封存', latest ? title(latest) + ' · ' + latest.status : '暂无封存'],
+                    ['即将到期', '暂无正式对决'],
+                    ['最近揭晓', '暂无正式结果'],
+                  ].map(([k, v]) => (
+                    <div key={k}>
+                      <small>{k}</small>
+                      {v}
+                    </div>
+                  ))}
+                </div>
+                <p>
+                  研究记录 {rows.length} 笔 · 待点评{' '}
+                  {rows.filter((x) => !x.sealed && x.status !== '超时 · 未计分').length} · 待行情{' '}
+                  {
+                    rows.filter(
+                      (x) => horizon(x)?.reason && !horizon(x)?.reason?.startsWith('待到期'),
+                    ).length
+                  }{' '}
+                  · 待到期 {rows.filter((x) => horizon(x)?.reason?.startsWith('待到期')).length}
+                </p>
+                <small>
+                  正式分歧结算后才有累计净胜场与机会差额。机会差额可能重复计入同一笔资金，不能视为账户收益。
+                </small>
+              </section>
+            </>
+          )}
+        </>
+      )}
+      <Records
+        key={String(replay) + ids.join()}
+        ids={ids}
+        data={
+          replay
+            ? {
+                ...b,
+                cases: b.cases.map((x) => ({
+                  ...x,
+                  kind: 'history',
+                  bp: null,
+                  status: x.transfer ? '渠道迁移' : '客观回放',
+                  history: [],
+                  reason: '只比较两条路径',
+                })),
+              }
+            : b
+        }
+      />
+      <details className="panel">
+        <summary>能力对比与建仓阶段</summary>
+        <p>
+          有效分歧不足 10 组，样本积累中。正式到期 {s.n} 组 · 你 {pct(s.human)} · AI {pct(s.ai)} ·
+          持现 {pct(s.cash)} · 持有 {pct(s.hold)}
+        </p>
+        <p>
+          Brier {s.brier ?? '—'} · 固定 50% 对照 0.25 · 每万元{' '}
+          {cash(s.per10k == null ? null : s.per10k * 100)} · 等权 {pct(s.equal)}
+        </p>
+        <small>
+          正式样本 ·{' '}
+          {calibration([])
+            .map((x) => x.low / 100 + '–' + x.high / 100 + '% ' + x.n + ' 组')
+            .join('　')}
+        </small>
+        <h3>手动买卖 · 仅观察</h3>
+        {b.coverage.map((x) => (
+          <p key={x.asset}>
+            {names[x.asset]}　
+            {['buy', 'sell']
+              .map(
+                (a) =>
+                  side(a) +
+                  ' ' +
+                  b.cases.filter((y) => y.asset === x.asset && y.side === a).length +
+                  ' 笔',
+              )
+              .join(' · ')}
+          </p>
+        ))}
+        <p>同向间隔不超过 10 个交易日，反向或日历不明时分段。重叠区间不能视为独立试验。</p>
+        {b.phases.map((p, i) => (
+          <p key={i}>
+            {names[p.asset]} · {side(p.side)}　{p.start} 至 {p.end}　到期 {p.n}/{p.count}
+            　等权路径差 {pct(p.d)}　{cash(p.edge)}
+          </p>
+        ))}
+      </details>
+      <details className="panel">
+        <summary>规则与运行情况</summary>
+        <p>
+          {b.rule} · 伙伴评审{b.paused ? '暂停' : '开放领取'} · 结算
+          {b.settlementPaused ? '暂停' : '启用'} · 定投排除 {b.auto} 笔 · 其他排除 {b.excluded} 笔
+        </p>
+        <p>
+          最近封存 {bj(b.latest)} · 结算扫描 {bj(b.check)} · 异常 {b.failed} 笔
+        </p>
+        <p>
+          最老待办{' '}
+          {oldest
+            ? Math.max(0, Math.floor((Date.now() - Date.parse(oldest.created)) / 60000)) + ' 分钟'
+            : '无'}{' '}
+          · 最近封存延迟{' '}
+          {latest?.sealed
+            ? Math.max(
+                0,
+                Math.round((Date.parse(latest.sealed) - Date.parse(latest.created)) / 1000),
+              ) + ' 秒'
+            : '—'}{' '}
+          · 研究点评覆盖 {rows.filter((x) => x.sealed).length}/{rows.length} 笔
+        </p>
+        <p>
+          对话回读后可按笔领取，队列可补漏。研究点评保留 24 小时领取窗口，超过 15
+          分钟标为迟到。无人值守时效尚未通过验收。
+        </p>
+        <p>
+          认可度衡量第 60 个交易日用户路径严格胜过原状的概率，50% 起为支持。路径差绝对值小于 0.10%
+          为平局。现金按活期年化复利和实际自然日计，美股按两端汇率换算。仅使用站点价格基准，缺行情不跳日。
+        </p>
+        {b.coverage.map((v) => (
+          <p key={v.asset}>
+            {names[v.asset]} · {v.count} 日 · 截至 {v.date ?? '—'} · 缺{' '}
+            {v.missing.map((k) => titles[k] ?? k).join('、')}
+          </p>
+        ))}
+        <details>
+          <summary>研究档案 · 只读</summary>
+          <pre>{b.profile ? JSON.stringify(b.profile, null, 2) : '未加载'}</pre>
+        </details>
+      </details>
+    </div>
+  );
+}

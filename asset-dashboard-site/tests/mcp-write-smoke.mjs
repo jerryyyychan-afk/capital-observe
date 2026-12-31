@@ -13,7 +13,7 @@ const capital=async()=>{const r=await fetch(base+'/api/state',{headers:owner});a
 const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date());
 const before=await capital();
 const list=(await rpc('tools/list')).body.result.tools;
-assert.equal(list.length,15);
+assert.equal(list.length,21);
 for(const name of ['read_config_execution','create_execution_entry','manage_recurring_plan'])assert(list.find(t=>t.name===name).inputSchema.properties.asset.enum.includes('DIVIDEND'));
 assert(list.find(t=>t.name==='update_execution_entry').inputSchema.properties.changes.properties.asset.enum.includes('DIVIDEND'));
 for(const name of ['create_execution_entry','update_execution_entry','manage_recurring_plan']){

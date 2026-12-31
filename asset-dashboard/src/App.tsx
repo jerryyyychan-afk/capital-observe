@@ -6,6 +6,8 @@ import { MiniPlan, LongTargets, FirePreview, PlanTrend } from './PlanLinks';
 import { Blueprint } from './Blueprint';
 import { eligible as fireEligible } from './wealth';
 import { Eye, EyeOff } from 'lucide-react';
+import {Battle} from './Battle.tsx';
+import {Swords} from 'lucide-react';
 import { ExecutionPanel } from './ExecutionPanel';
 import { ActiveAccount } from './ActiveAccount';
 import { livingReserve } from './capital-v2';
@@ -140,6 +142,7 @@ const pageThemes: Record<string, string> = {
   资产记录: 'records',
   配置与预算: 'allocation',
   配置执行: 'execution',
+  人机大战: 'execution',
   主动账户: 'active',
   资本蓝图: 'blueprint',
   'FIRE 进度': 'freedom',
@@ -177,6 +180,28 @@ function Dashboard() {
     [modal, setModal] = useState<'import' | 'flow' | 'reserve' | null>(null),
     [editing, setEditing] = useState<Snapshot | null>(null),
     [busy, setBusy] = useState(false);
+  const [duels,focusDuels]=useState<string[]>([])
+  useEffect(()=>{
+    const jump=(event:Event)=>{
+      const ids=(event as CustomEvent<string[]>).detail
+      history.replaceState({...history.state,journalScroll:scrollY},'', '?execution=1')
+      history.pushState({...history.state,journalScroll:undefined,fromLedger:true},'', '?battle=1&entries='+encodeURIComponent(ids.join(',')))
+      focusDuels(ids);setPage('人机大战');window.scrollTo(0,0)
+    }
+    const route=()=>{
+      const q=new URLSearchParams(location.search)
+      if(q.get('battle')==='1'){focusDuels(q.get('entries')?.split(',').filter(Boolean)??[]);setPage('人机大战')}
+      if(q.get('execution')==='1'){
+        setPage('配置执行')
+        const y=history.state?.journalScroll
+        if(y!=null)requestAnimationFrame(()=>window.scrollTo(0,y))
+      }
+    }
+    route()
+    window.addEventListener('show-duel',jump)
+    window.addEventListener('popstate',route)
+    return ()=>{window.removeEventListener('show-duel',jump);window.removeEventListener('popstate',route)}
+  },[])
   const reload = async () => {
     let fresh: State = await api('state');
     if (fresh.blueprint && !fresh.blueprints) {
@@ -293,6 +318,7 @@ function Dashboard() {
             ['资产记录', History],
             ['配置与预算', ChartNoAxesCombined],
             ['配置执行', ClipboardCheck],
+            ['人机大战', Swords],
             ['主动账户', TrendingUp],
             ['资本蓝图', Layers3],
             ['FIRE 进度', Flame],
@@ -304,7 +330,7 @@ function Dashboard() {
               aria-current={page === name ? 'page' : undefined}
               className={page === name ? 'nav active' : 'nav'}
               data-theme={pageThemes[name as string]}
-              onClick={() => setPage(name as string)}
+              onClick={() => {focusDuels([]);setPage(name as string);if(name==='人机大战'||location.search.includes('battle='))history.replaceState(history.state,'',name==='人机大战'?'?battle=1':location.pathname)}}
             >
               {React.createElement(Icon as typeof LayoutDashboard, { size: 18 })}
               <span className="nav-label">{name as string}</span>
@@ -315,6 +341,7 @@ function Dashboard() {
                     资产记录: '记录',
                     配置与预算: '配置',
                     配置执行: '执行',
+                    人机大战: '对决',
                     'FIRE 进度': 'FIRE',
                     设置与数据: '设置',
                     主动账户: '主动',
@@ -338,7 +365,7 @@ function Dashboard() {
               <div>
                 <h1>{page === '总览' ? '资产总览' : page}</h1>
                 <p>
-                  {page === '配置执行'
+                  {page === '人机大战' ? '手动买卖复盘 · 人民币计价' : page === '配置执行'
                     ? '独立买卖记录 · 金额以人民币计'
                     : latest
                       ? `截至 ${latest.date.replaceAll('-', ' / ')} · ${state!.snapshots.length} 期记录`
@@ -349,7 +376,7 @@ function Dashboard() {
                 <button aria-label={hidden ? '显示金额' : '隐藏金额'} onClick={() => hide(!hidden)}>
                   {hidden ? <Eye size={17} /> : <EyeOff size={17} />}
                 </button>
-                {!hidden && page !== '配置执行' && (
+                {!hidden && page !== '配置执行' && page !== '人机大战' && (
                   <button className="primary" onClick={openImport}>
                     <Plus size={17} />
                     录入资产
@@ -358,12 +385,12 @@ function Dashboard() {
               </div>
             </div>
           )}
-          {!hidden && page === '配置执行' && (
-            <ExecutionPanel onBudget={budget=>setState(s=>s?{...s,budget}:s)} hosted={hosted} version={state ? live(state) : undefined} />
+          {!hidden && (page === '配置执行'||(page==='人机大战'&&duels.length>0)) && (
+            <div style={{display:page==='配置执行'?'contents':'none'}}><ExecutionPanel onBudget={budget=>setState(s=>s?{...s,budget}:s)} hosted={hosted} version={state ? live(state) : undefined} /></div>
           )}
           {hidden ? (
             <div className="empty">已隐藏金额和资产视图</div>
-          ) : page === '配置执行' ? null : !state ? (
+          ) : page === '配置执行' ? null : page==='人机大战'? <Battle ids={duels} back={()=>{if(history.state?.fromLedger)history.back();else {history.replaceState(history.state,'','?execution=1');setPage('配置执行')}}}/> : !state ? (
             <div className="empty">正在读取资产数据…</div>
           ) : (
             <>

@@ -21,8 +21,10 @@ export const executionTables = {
 // The first append-only revision insert is a global optimistic lock. A D1 batch is
 // transactional: on a competing revision/key failure, projections and audit all roll back.
 export class ExecutionRepository implements Repository {
-  constructor(privateDB: SQLDatabase) {
+  outbox?: (before:Execution, after:Execution) => Promise<SQLStatement[]>;
+  constructor(privateDB: SQLDatabase, outbox?: ExecutionRepository['outbox']) {
     this.db = privateDB;
+    this.outbox = outbox;
   }
   db: SQLDatabase;
   async load() {
@@ -92,6 +94,7 @@ export class ExecutionRepository implements Repository {
           );
       }
     }
+    if(this.outbox) statements.push(...await this.outbox(before,after));
     await this.db.batch(statements);
   }
 }

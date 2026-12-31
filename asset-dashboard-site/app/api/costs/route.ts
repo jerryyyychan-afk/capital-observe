@@ -1,3 +1,4 @@
+import {settleDue} from "../../../lib/battleBoard";
 import { owner, input, json, sameOrigin } from "../../../lib/server";
 import { combined, report, append, validClose } from "../../../lib/portfolio";
 import {
@@ -59,6 +60,7 @@ export async function POST(req: Request) {
       ];
     }
     await append([event], key);
+    await settleDue().catch(()=>null);
     return json(await report(b, true));
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "校准失败" }, 400);

@@ -95,7 +95,7 @@ export const executionTools = [
   {
     name: 'create_execution_entry',
     description:
-      '用户授权后在现有独立账本创建一笔买入或卖出（赎回），人民币元；不下单、不扣款、不修改实际资产。必须先读修订号，成功后按返回ID再次回读。自动定投已入账且计入汇总，无需逐笔确认。关联定投必须带plan_id；若该日记录已存在，返回existing_entry_id，只有用户要求更正时才调用update_execution_entry，不能重复新增。失败不得称保存成功。',
+      '用户授权后在现有独立账本创建一笔买入或卖出（赎回），人民币元；不下单、不扣款、不修改实际资产。必须先读修订号，成功后按返回ID再次回读。自动定投已入账且计入汇总，无需逐笔确认。关联定投必须带plan_id；若该日记录已存在，返回existing_entry_id，只有用户要求更正时才调用update_execution_entry，不能重复新增。失败不得称保存成功。已确认手动买卖在整批回读完成后按 next_review 领取研究点评，评审失败不重记。',
     inputSchema: object({ ...common, ...entryFields, plan_id: id }, [
       ...required,
       'asset',

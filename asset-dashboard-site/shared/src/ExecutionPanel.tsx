@@ -1,3 +1,4 @@
+import {BattleAmount,useBoard} from './Battle.tsx'
 import {Positions,usage} from './Positions.tsx';
 import type {Budget} from './budget';
 import { type Version, contribution, executionConfirmed, stamp } from './capitalPlan';
@@ -369,6 +370,7 @@ export function ExecutionPanel({ hosted, version,onBudget }: { onBudget?:(b:Budg
       </section>
     );
   }
+  const board=useBoard(true,data?.revision)
   const days = summary?.days.filter((d) => d.date.includes(query)) ?? [];
   const feedback = error ? (
     <p role="alert" className="execution-feedback">
@@ -452,7 +454,7 @@ export function ExecutionPanel({ hosted, version,onBudget }: { onBudget?:(b:Budg
                     const a = d.assets.find((x) => x.asset === asset)!;
                     return (
                       <td key={asset}>
-                        <NetAmount buyMinor={a.buyMinor} sellMinor={a.sellMinor} />
+                        <BattleAmount entries={d.entries.filter(t=>t.asset===asset)} board={board}><NetAmount buyMinor={a.buyMinor} sellMinor={a.sellMinor} /></BattleAmount>
                       </td>
                     );
                   })}
@@ -484,13 +486,13 @@ export function ExecutionPanel({ hosted, version,onBudget }: { onBudget?:(b:Budg
                                   : ' · 按计划自动记录'
                                 : ''}
                             </span>
-                            <span>
+                            <BattleAmount entries={[t]} board={board}><span>
                               {t.currency === 'CNY' ? '¥' : t.currency + ' '}
                               {money(t.executedMinor ?? t.requestedMinor)}
                               {!['recorded', 'confirmed'].includes(t.status)
                                 ? '（旧版未完成记录）'
                                 : ''}
-                            </span>
+                            </span></BattleAmount>
                             {usage(data?.budget,t.id)&&<details><summary>{usage(data?.budget,t.id)}</summary>{data?.budget?.receipts.find(r=>r.tradeId===t.id)?.uses.map(u=><p key={u.reservationId}>预留 {u.reservationId} · ¥{money(String(u.usedFen))}</p>)}<small>交易 {t.id}</small></details>}
                             <div className="row-actions">
                               <button disabled={busy} onClick={() => edit(t)}>

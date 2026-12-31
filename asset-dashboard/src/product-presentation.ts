@@ -1,12 +1,12 @@
 // Generated from actual frontend source; run scripts/generate-product-presentation.mjs.
 export const presentation = {
   "sourceHashes": {
-    "src/App.tsx": "0f90639a6a6c21d8b5aeea374135ae55cb89f29640a7964993d716c0e83aa683",
+    "src/App.tsx": "db4db4e0cf3ce8d0d82b20314b887affc52977ad6f45d11fe604830708e721c1",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
     "src/Vault.tsx": "d4f36e97c8863478b2c334d6796b153d46e29c120d98a8dcd3f4478356bac439",
     "src/Blueprint.tsx": "046d2c79c510af5579b0d993e4ebe7af79f3cb9a6ae559befb216e81f4d0ce93",
     "src/PlanLinks.tsx": "73fed60725522278217c13d64dba8b2d5c025ef09abb75336cdb056711a1da93",
-    "src/ExecutionPanel.tsx": "57e577906735c5385379525dc8a3426d9d8dfa9a3d6129c65898828b7fae1527",
+    "src/ExecutionPanel.tsx": "72244681c79cb79d086da051dac4fd8937030eae1fbe302adc84cf5abd10d53b",
     "src/Positions.tsx": "5384a97109b6259fbe1bc1d7ce0bac1012f96dd14d22416b2997af7c495ad441",
     "src/interactions.tsx": "af4adf93ef6203cd76c69b995569971b2c160c410975b611873fbc6630bd763f",
     "src/GameShelf.tsx": "434757ebb7264a750b647b0163db90bf73d0e52534f114040ff66819f26015ab"

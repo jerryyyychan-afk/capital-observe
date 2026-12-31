@@ -79,6 +79,14 @@ const envelope: Schema = object(
     'limitations',
   ],
 );
+const key:Schema={type:'string',maxLength:200};
+const query=object({entry_id:key,asset:key,year:{type:'integer',minimum:2000,maximum:2100},status:key,offset:{type:'integer',minimum:0},limit:{type:'integer',minimum:1,maximum:100},rule:key,from:date,to:date,ids:{type:'array',items:key,maxItems:100}});
+const battleTools=[
+ {name:'claim_reviews',description:'仅为已确认手动记录领取人机大战研究点评。聊天记账完成并回读后传 entry_id，后台任务留空。只用冻结资料，无任务立即结束。不得重记交易。',inputSchema:object({entry_id:key}),annotations:{...annotations,readOnlyHint:false,idempotentHint:false}},
+ {name:'seal_review',description:'追加一次人机大战研究点评，使用 claim_reviews 的原始凭据和约定的 result 对象。回读 get_review 验证，不交易。',inputSchema:object({entry_id:key,job_id:key,economic_version:{type:'integer'},digest:key,lease:key,idempotency_key:key,model:key,reasoning:key,result:{type:'object',additionalProperties:true}},['entry_id','job_id','economic_version','digest','lease','idempotency_key','result']),annotations:{...annotations,readOnlyHint:false}},
+ {name:'get_review',description:'按原交易 ID 读取研究点评、封存时间、冻结事实和历史版本。',inputSchema:object({entry_id:key},['entry_id']),annotations},
+ ...['list_review_summaries','get_battle_summary','list_cases'].map(name=>({name,description:'只读查询人机大战。研究点评与历史回放不计正式成绩。支持年份、标的、交易 ID 和分页。',inputSchema:query,annotations}))
+]
 export const tools: Array<{
   name: string;
   description: string;
@@ -87,6 +95,7 @@ export const tools: Array<{
   annotations: typeof annotations;
 }> = [
   ...executionTools,
+  ...battleTools,
   {
     name: 'read_capital',
     description:
@@ -738,6 +747,7 @@ export async function handleMcp(
   req: Request,
   deps: {
     authorize: () => Promise<boolean>;
+    battle?:(name:string,args:Record<string,any>)=>Promise<unknown>;
     read: (end?: string) => Promise<Current>;
     positions?: (args: Record<string, any>) => Promise<unknown>;
     summary: (s: State) => unknown;
@@ -800,6 +810,11 @@ export async function handleMcp(
       return rpcError(-32602, 'Invalid section');
     if (b.params.name !== 'read_capital')
       validateArgs(args, tools.find((t) => t.name === b.params.name)!.inputSchema);
+    if(battleTools.some(t=>t.name===b.params.name)){
+      if(!deps.battle)throw Error('评审未连接');
+      const result=await deps.battle(b.params.name,args);
+      return reply({content:[{type:'text',text:JSON.stringify(result)}],structuredContent:result});
+    }
     if (b.params.name === 'read_config_execution') {
       if (!deps.execution) throw Error('执行记录未同步：当前运行环境未连接执行账本');
       const result = await deps.execution(args);

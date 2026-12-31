@@ -2,10 +2,7 @@ import { combined, report } from "../../../../lib/portfolio";
 import { owner, read, runtime } from "../../../../lib/server";
 import { getChatGPTUser } from "../../../chatgpt-auth";
 import { executionAPI } from "../../../../shared/server/execution-service";
-import {
-  ExecutionRepository,
-  type SQLDatabase,
-} from "../../../../shared/server/execution-repository";
+import { battleBook } from "../../../../lib/battle";
 export const dynamic = "force-dynamic";
 async function handle(
   req: Request,
@@ -18,7 +15,7 @@ async function handle(
       const user = await getChatGPTUser();
       return user?.email ?? "unknown";
     },
-    repo: new ExecutionRepository(runtime.DB as unknown as SQLDatabase),
+    repo: battleBook("web"),
     capital: read,
     synchronize: true,
     budget: async (e) => (await combined(undefined, e)).c?.state.budget,

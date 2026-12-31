@@ -57,7 +57,7 @@
     },
     {
       "name": "create_execution_entry",
-      "description": "用户授权后在现有独立账本创建一笔买入或卖出（赎回），人民币元；不下单、不扣款、不修改实际资产。必须先读修订号，成功后按返回ID再次回读。自动定投已入账且计入汇总，无需逐笔确认。关联定投必须带plan_id；若该日记录已存在，返回existing_entry_id，只有用户要求更正时才调用update_execution_entry，不能重复新增。失败不得称保存成功。",
+      "description": "用户授权后在现有独立账本创建一笔买入或卖出（赎回），人民币元；不下单、不扣款、不修改实际资产。必须先读修订号，成功后按返回ID再次回读。自动定投已入账且计入汇总，无需逐笔确认。关联定投必须带plan_id；若该日记录已存在，返回existing_entry_id，只有用户要求更正时才调用update_execution_entry，不能重复新增。失败不得称保存成功。已确认手动买卖在整批回读完成后按 next_review 领取研究点评，评审失败不重记。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -342,6 +342,305 @@
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "claim_reviews",
+      "description": "仅为已确认手动记录领取人机大战研究点评。聊天记账完成并回读后传 entry_id，后台任务留空。只用冻结资料，无任务立即结束。不得重记交易。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "seal_review",
+      "description": "追加一次人机大战研究点评，使用 claim_reviews 的原始凭据和约定的 result 对象。回读 get_review 验证，不交易。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "job_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "economic_version": {
+            "type": "integer"
+          },
+          "digest": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "lease": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "reasoning": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "result": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "entry_id",
+          "job_id",
+          "economic_version",
+          "digest",
+          "lease",
+          "idempotency_key",
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_review",
+      "description": "按原交易 ID 读取研究点评、封存时间、冻结事实和历史版本。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "entry_id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_review_summaries",
+      "description": "只读查询人机大战。研究点评与历史回放不计正式成绩。支持年份、标的、交易 ID 和分页。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "asset": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 2000,
+            "maximum": 2100
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "rule": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD，有效公历日期"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD，有效公历日期"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_battle_summary",
+      "description": "只读查询人机大战。研究点评与历史回放不计正式成绩。支持年份、标的、交易 ID 和分页。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "asset": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 2000,
+            "maximum": 2100
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "rule": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD，有效公历日期"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD，有效公历日期"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_cases",
+      "description": "只读查询人机大战。研究点评与历史回放不计正式成绩。支持年份、标的、交易 ID 和分页。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "asset": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 2000,
+            "maximum": 2100
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "rule": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD，有效公历日期"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD，有效公历日期"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false
       }

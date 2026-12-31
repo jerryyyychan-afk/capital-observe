@@ -1,3 +1,4 @@
+import {settleDue} from "../../../lib/battleBoard";
 // Like the recurring investment job, dispatch authenticates this service on the owner-private Site.
 // Only public price observations can be submitted. Never return account information.
 import { runtime, owner, json, input } from "../../../lib/server";
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
       await seed();
     if (events.length) await append(events, b.batch);
     else await seedHistory(b.batch);
+    await settleDue().catch(()=>null);
     const r = await report(await combined(), true);
     return json({ ok: true, version: r.marketVersion });
   } catch {

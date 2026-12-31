@@ -200,3 +200,5 @@ button.orbit-hint {
   border-radius: 50%;
   corner-shape: round;
 }
+
+.duel-pop,.duel-detail {border-radius:var(--radius-inlay)}

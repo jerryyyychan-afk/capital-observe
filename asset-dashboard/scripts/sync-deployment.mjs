@@ -14,6 +14,7 @@ for (const dir of ['src', 'server'])
   mkdirSync(path.join(target, 'shared', dir), { recursive: true });
 for (const file of [
   'App.tsx',
+  'battle.ts','Battle.tsx','battle.css',
   'Vault.tsx',
   'GameShelf.tsx',
   'steamCatalog.ts',
@@ -91,7 +92,7 @@ for (const name of [
   'shelf.test.ts',
   'execution.test.ts',
   'execution-mcp.test.ts',
-  'mcp.test.ts','portfolio.test.ts',
+  'mcp.test.ts','portfolio.test.ts','battle.test.ts',
   'supplemental.test.ts',
 ])
   cpSync(path.join(root, 'tests', name), path.join(target, 'shared/tests', name));

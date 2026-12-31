@@ -1,19 +1,22 @@
+import {battleCall} from "../../lib/battleBoard";
 import {
   readExecution,
   writeExecution,
 } from "../../shared/server/execution-mcp";
 import { getChatGPTUser } from "../chatgpt-auth";
 import { owner } from "../../lib/server";
-import { book, combined, report } from "../../lib/portfolio";
+import { combined, report } from "../../lib/portfolio";
 import { summary } from "../../lib/metrics";
 import { handleMcp } from "../../shared/server/mcp";
+import {battleBook} from "../../lib/battle";
 export const dynamic = "force-dynamic";
 export function POST(req: Request) {
-  const repo = book();
+  const repo = battleBook("chat");
   let pending: ReturnType<typeof combined> | undefined;
   const current = (end?: string) => (pending ??= combined(end));
   return handleMcp(req, {
     authorize: owner,
+    battle: battleCall,
     read: async (end) => (await current(end)).c,
     summary,
     positions: async (args) => {
@@ -70,6 +73,7 @@ export function POST(req: Request) {
         const costs = await report(b, true).catch(() => null);
         return {
           ...saved,
+          ...(saved.entry_id && !saved.plan_id && saved.execution_status==='confirmed' ? {next_review:{entry_id:saved.entry_id,after_readback:'完成全部记账和回读后调用 claim_reviews，若有待办，按冻结资料评价后调用 seal_review，再回读 get_review。仅伙伴点评，不再提交交易。'}} : {}),
           budget: {
             receipt,
             remainingFen: budget?.remainingFen,

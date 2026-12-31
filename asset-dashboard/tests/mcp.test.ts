@@ -115,10 +115,10 @@ test('discovery separates twelve read-only tools from three writes and supports 
     summary,
   };
   const list: any = await (await handleMcp(req('tools/list'), deps)).json();
-  assert.equal(list.result.tools.length, 15);
+  assert.equal(list.result.tools.length, 21);
   assert.equal(
     list.result.tools.filter((t: any) => t.annotations.readOnlyHint === false).length,
-    3,
+    5,
   );
   for (const t of list.result.tools.filter((t: any) => t.annotations.readOnlyHint))
     assert.deepEqual(t.annotations, {

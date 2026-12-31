@@ -1,0 +1,367 @@
+import {
+  claim,
+  seal,
+  profile,
+  records,
+  scope,
+  digest,
+  settings,
+  local,
+  now,
+  plus,
+  quotes,
+  observations,
+} from "./battle";
+import { combined } from "./portfolio";
+import { runtime } from "./server";
+import { settingsAt } from "./domain";
+import { ordered, automatic, tradeDay, amount } from "../shared/src/budget";
+import { symbols, type Adjustment } from "../shared/src/positions.ts";
+import type { Asset, Trade } from "../shared/src/execution";
+import {
+  eligible,
+  requirements,
+  rules,
+  periods,
+  settle,
+  natural,
+  nextDay,
+  phases,
+  stats,
+  type Tape,
+  type Duel,
+  type Board,
+} from "../shared/src/battle.ts";
+const db = runtime.DB;
+const assets = Object.keys(requirements) as Asset[];
+async function build(detail: boolean, save = false): Promise<Board> {
+  const stamp = now(),
+    today = local(stamp),
+    owner = await scope();
+  const [{ c, e }, events, prices, links] = await Promise.all([
+    combined(today),
+    records(),
+    quotes(stamp),
+    db
+      .prepare(
+        "SELECT payload FROM cost_events WHERE kind='adjustment' AND day<=? ORDER BY version",
+      )
+      .bind(today)
+      .all<{ payload: string }>(),
+  ]);
+  const tape: Tape = {};
+  for (const q of prices) {
+    const a = q.asset as keyof typeof symbols;
+    if (!Object.hasOwn(symbols, a)) continue;
+    (tape[a] ??= new Map()).set(q.date, {
+      date: q.date,
+      price: q.price,
+      source: q.source,
+      version: q.version,
+      fx: q.fx,
+      fxDate: q.fxDate,
+      closed: q.closed,
+      series: symbols[a] + " · 价格",
+    });
+  }
+  const dated = (t: Trade) => {
+    let d = t.priceDate ?? tradeDay(t);
+    if (!t.priceDate)
+      while (
+        d < today &&
+        (tape[t.asset]?.get(d)?.closed ||
+          [0, 6].includes(new Date(d).getUTCDay()))
+      )
+        d = nextDay(d);
+    return d;
+  };
+  const rows = ordered(e.trades, today),
+    trades = rows.filter((t) => eligible(t)),
+    pairs = new Map<string, Trade>();
+  const adjustments = new Map<string, Adjustment>();
+  for (const l of links.results) {
+    const x = JSON.parse(l.payload);
+    adjustments.set(x.sellId, x);
+  }
+  for (const a of adjustments.values()) {
+    const s = trades.find(
+        (x) => x.id === a.sellId && x.type === "sell" && x.asset === a.asset,
+      ),
+      b = trades.find(
+        (x) => x.id === a.buyId && x.type === "buy" && x.asset === a.asset,
+      );
+    if (
+      s &&
+      b &&
+      !pairs.has(b.id) &&
+      tradeDay(b) >= tradeDay(s) &&
+      amount(b) >= amount(s)
+    ) {
+      pairs.set(b.id, s);
+      pairs.set(s.id, b);
+    }
+  }
+  const cases: Duel[] = [],
+    updates: D1PreparedStatement[] = [];
+  const previous =
+    detail || save
+      ? (
+          await db
+            .prepare(
+              "SELECT id,case_id,created,payload FROM battle_results WHERE case_id LIKE ? ORDER BY created DESC",
+            )
+            .bind(owner + ":%")
+            .all<any>()
+        ).results
+      : [];
+  const seen = new Set(previous.map((r) => r.id));
+  for (const t of trades) {
+    const history = events.filter((x) => x.entry === t.id),
+      ev = history[0],
+      input = ev?.input,
+      original = input?.reuse ? history.find((x) => x.id === input.reuse) : ev;
+    const review = original?.review?.result;
+    const mate = pairs.get(t.id),
+      sell = t.type === "sell",
+      rawFen = amount(t),
+      fen = rawFen - (mate ? Math.min(rawFen, amount(mate)) : 0);
+    const day = dated(t),
+      recorded = tradeDay(t);
+    const kind = mate ? "transfer" : (ev?.kind ?? "replay");
+    const research = kind === "research";
+    const rate =
+      input && "rate" in input
+        ? input.rate
+        : c
+          ? (settingsAt(c.state, recorded)?.returns.bank ?? null)
+          : null;
+    const status = mate
+      ? sell
+        ? "渠道迁移"
+        : "转入 · 仅净增回放"
+      : kind === "paused"
+        ? "评审已暂停"
+        : !research
+          ? "历史回放"
+          : review
+            ? original.review.late
+              ? "迟到点评"
+              : review.status === "insufficient_data"
+                ? "资料不足"
+                : "已封存"
+            : stamp >= plus(input.first, 86400)
+              ? "超时 · 未计分"
+              : settings.BATTLE_REVIEW === "off"
+                ? "评审已暂停"
+                : ev.error
+                  ? "等待重试"
+                  : ev.until > stamp
+                    ? "评估中"
+                    : "等待评估";
+    const row: Duel = {
+      id: t.id,
+      created: ev?.created ?? t.createdAt,
+      recorded,
+      day,
+      asset: t.asset,
+      rate,
+      side: sell ? "sell" : "buy",
+      fen,
+      rawFen,
+      kind,
+      status,
+      estimated: !t.priceDate,
+      version: ev?.rev,
+      bp: research ? (review?.p_user_win_bp ?? null) : null,
+      reviewId: original?.review_id,
+      sealed: original?.sealed,
+      reused: input?.reuse ? original?.input.fen : undefined,
+      reason: research
+        ? (review?.evidence?.[0]?.text ??
+          review?.fit?.reason ??
+          ev.error ??
+          "仅研究，不计分")
+        : mate
+          ? "关联转仓，迁移本金只计一次"
+          : "仅比较两条客观路径",
+      results: [],
+    };
+    if (mate) {
+      const from = sell ? day : dated(mate),
+        to = sell ? dated(mate) : day,
+        days = natural(from, to);
+      const p = tape[t.asset]?.get(from),
+        q = tape[t.asset]?.get(to);
+      const price = (v: typeof p) =>
+        v?.price &&
+        (t.asset === "SP500" || t.asset === "NASDAQ100"
+          ? v.fx && v.price * v.fx
+          : v.price);
+      row.transfer = {
+        other: mate.id,
+        fen: rawFen - fen,
+        days,
+        d:
+          sell && days >= 0 && rate != null && price(p) && price(q)
+            ? Math.pow(1 + rate, days / 365) - price(q)! / price(p)!
+            : undefined,
+      };
+    }
+    if (fen && detail)
+      row.results = periods.map((h) => settle(tape, row, h, today));
+    const id = owner + ":" + row.id;
+    if (detail) {
+      row.history = history;
+      row.archive = previous
+        .filter((r) => r.case_id === id)
+        .map((r) => ({ created: r.created, ...JSON.parse(r.payload) }));
+    }
+    if (save && updates.length < 40)
+      for (const result of row.results) {
+        if (result.d == null) continue;
+        const payload = JSON.stringify({
+          result,
+          fen,
+          rate,
+          side: row.side,
+          asset: t.asset,
+          day,
+          other: mate?.id,
+          rev: ev?.rev,
+          rule: rules,
+        });
+        const key = await digest(id + ":" + payload);
+        if (!seen.has(key))
+          updates.push(
+            db
+              .prepare(
+                "INSERT OR IGNORE INTO battle_results(id,case_id,horizon,created,payload) VALUES(?,?,?,?,?)",
+              )
+              .bind(key, id, result.h, stamp, payload),
+          );
+      }
+    cases.push(row);
+  }
+  if (updates.length) await db.batch(updates);
+  const grouped = new Map<string, string[]>();
+  for (const x of cases.filter((x) => x.kind === "research")) {
+    const k = [x.day, x.asset, x.side, x.rate].join("/");
+    x.group = grouped.get(k) ?? [];
+    x.group.push(x.id);
+    grouped.set(k, x.group);
+  }
+  const coverage = assets.map((asset) => {
+    const qs = prices.filter((q) => q.asset === asset && !q.closed);
+    return {
+      asset,
+      date: qs.at(-1)?.date,
+      count: qs.length,
+      missing: [...observations(asset, qs).missing, "可核实发布时间"],
+    };
+  });
+  const check = await db
+    .prepare(
+      "SELECT max(created) stamp FROM battle_audit WHERE job=? AND reason='检查完成'",
+    )
+    .bind(owner)
+    .first<string>("stamp");
+  return {
+    cases: cases.reverse(),
+    today,
+    rule: rules,
+    profile: detail ? await profile() : undefined,
+    paused: settings.BATTLE_REVIEW === "off",
+    settlementPaused: settings.BATTLE_SETTLE === "off",
+    auto: rows.filter(automatic).length,
+    excluded: e.trades.length - rows.filter(automatic).length - trades.length,
+    latest: events
+      .map((e) => e.sealed)
+      .filter(Boolean)
+      .sort()
+      .at(-1),
+    coverage,
+    check: check ?? undefined,
+    failed: events.filter((x) => x.error && !x.sealed).length,
+    phases: detail
+      ? phases(
+          cases.filter((x) => x.fen > 0),
+          tape,
+        )
+      : [],
+    summary: stats([]),
+  };
+}
+export const board = (compact = false) => build(!compact);
+export async function settleDue() {
+  if (settings.BATTLE_SETTLE === "off") return "paused";
+  await build(true, true);
+  const id = await scope();
+  await db
+    .prepare(
+      "INSERT INTO battle_audit VALUES(?,?,?,'检查完成') ON CONFLICT(id) DO UPDATE SET created=excluded.created",
+    )
+    .bind(id, id, now())
+    .run();
+  return "ok";
+}
+export async function battleCall(name: string, args: any): Promise<unknown> {
+  if (name === "claim_reviews") {
+    const settlement = args.entry_id
+      ? undefined
+      : await settleDue().catch(() => "pending");
+    return {
+      ...(await claim(args.entry_id ? "chat" : "schedule", args.entry_id)),
+      settlement,
+    };
+  }
+  if (name === "seal_review")
+    return seal(
+      String(args.lease).startsWith("schedule_") ? "schedule" : "chat",
+      args,
+    );
+  if (name === "get_review") {
+    const versions = await records(args.entry_id);
+    const current = versions[0];
+    const original = current?.input.reuse
+      ? versions.find((v) => v.id === current.input.reuse)
+      : current;
+    return {
+      entry_id: args.entry_id,
+      review_id: original?.review_id ?? null,
+      sealed_at: original?.sealed ?? null,
+      versions,
+    };
+  }
+  const b = await board(name === "list_review_summaries");
+  const rows = b.cases.filter(
+    (x) =>
+      (!args.rule || args.rule === b.rule) &&
+      (!args.asset || args.asset === x.asset) &&
+      (!args.year || Number(x.recorded.slice(0, 4)) === args.year) &&
+      (!args.status || args.status === x.status) &&
+      (!args.entry_id || x.id === args.entry_id) &&
+      (!args.ids || args.ids.includes(x.id)) &&
+      (!args.from || x.recorded >= args.from) &&
+      (!args.to || x.recorded <= args.to),
+  );
+  const start = args.offset ?? 0;
+  const meta = {
+    rule: rules,
+    official: false,
+    total: rows.length,
+    today: b.today,
+  };
+  if (name === "get_battle_summary")
+    return {
+      ...meta,
+      summary: b.summary,
+      research: rows.filter((x) => x.kind === "research").length,
+      sealed: rows.filter((x) => x.sealed).length,
+      coverage: b.coverage,
+      lastCheck: b.check,
+      latest: b.latest,
+      paused: b.paused,
+      settlementPaused: b.settlementPaused,
+    };
+  return { ...meta, cases: rows.slice(start, start + (args.limit ?? 20)) };
+}
