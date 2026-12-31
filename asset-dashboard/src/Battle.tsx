@@ -27,6 +27,8 @@ const bj = (t?: string) =>
   t ? new Date(Date.parse(t) + 28800000).toISOString().slice(0, 19).replace('T', ' ') : '—';
 const side = (s: string) => (s === 'sell' ? '卖出' : '买入');
 const route = (x: Duel) => (x.side === 'sell' ? '持现 vs 继续持有' : '持有 vs 等额现金');
+const winner = (x?: Duel) =>
+  x?.verdict === '你赢' ? 'human' : x?.verdict === 'AI 赢' ? 'ai' : undefined;
 const opinion = (x: Duel) =>
   x.bp == null ? x.status : '认可度 ' + probability(x.bp) + ' · ' + stance(x.bp);
 const title = (x: Duel) => names[x.asset] + ' · ' + side(x.side);
@@ -223,7 +225,7 @@ function Amount({
                   </small>
                   {x && (
                     <>
-                      <small>
+                      <small data-side={x && winner(x)}>
                         T+60 · {route(x)} ·{' '}
                         {x.official
                           ? (x.verdict ?? '正式 · 待验证')
@@ -283,7 +285,14 @@ function Detail({ x }: { x: Duel }) {
         {input?.channel === 'chat' ? '对话' : input?.channel === 'web' ? '网页' : '历史账本'}
       </small>
       <p>
-        {x.rule} · {x.official ? x.season + ' 赛季 · ' + (x.verdict ?? '待验证') : x.excludedReason}
+        {x.rule} ·{' '}
+        {x.official ? (
+          <>
+            {x.season} 赛季 · <span data-side={winner(x)}>{x.verdict ?? '待验证'}</span>
+          </>
+        ) : (
+          x.excludedReason
+        )}
       </p>
       {x.transfer && (
         <p>
@@ -427,7 +436,7 @@ function Records({ data, ids }: { data: Board; ids: string[] }) {
               </span>
               <span>
                 {opinion(x)}
-                <small>
+                <small data-side={winner(x)}>
                   {x.official ? (x.verdict ?? '正式 · 待验证') : (x.excludedReason ?? route(x))}
                 </small>
               </span>
@@ -549,18 +558,23 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
                   )}
                 </div>
                 <div className="duel-score">
-                  你赢 {s.win}
-                  <Swords size={30} />
-                  AI 赢 {s.loss}
+                  <span data-side="human">你赢 {s.win}</span>
+                  <Swords size={30} aria-hidden="true" />
+                  <span data-side="ai">AI 赢 {s.loss}</span>
                 </div>
                 <p>
-                  {!active
-                    ? '季前点评永久保留，不计入正式比分。'
-                    : !leaders.length
-                      ? '等待首场对决'
-                      : s.rate == null
-                        ? '暂无有效分歧 · 仅统计 T+60 到期且差异显著的正式分歧。'
-                        : 'T+60 分歧胜率 · 你 ' + pct(s.rate) + ' · AI ' + pct(1 - s.rate)}
+                  {!active ? (
+                    '季前点评永久保留，不计入正式比分。'
+                  ) : !leaders.length ? (
+                    '等待首场对决'
+                  ) : s.rate == null ? (
+                    '暂无有效分歧 · 仅统计 T+60 到期且差异显著的正式分歧。'
+                  ) : (
+                    <>
+                      T+60 分歧胜率 · <span data-side="human">你 {pct(s.rate)}</span> ·{' '}
+                      <span data-side="ai">AI {pct(1 - s.rate)}</span>
+                    </>
+                  )}
                 </p>
                 <div className="duel-metrics">
                   {metrics.map(([label, value]) => (
@@ -574,14 +588,26 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
               <section className="panel">
                 <h2>赛程与走势</h2>
                 <div className="duel-schedule">
-                  {[
-                    ['最近封存', latest ? title(latest) + ' · ' + latest.status : '暂无封存'],
+                  {(
                     [
-                      '等待验证',
-                      next ? title(next) + ' · ' + horizon(next)?.reason : '暂无待验证对决',
-                    ],
-                    ['最近揭晓', recent ? title(recent) + ' · ' + recent.verdict : '暂无正式结果'],
-                  ].map(([k, v]) => (
+                      ['最近封存', latest ? title(latest) + ' · ' + latest.status : '暂无封存'],
+                      [
+                        '等待验证',
+                        next ? title(next) + ' · ' + horizon(next)?.reason : '暂无待验证对决',
+                      ],
+                      [
+                        '最近揭晓',
+                        recent ? (
+                          <>
+                            {title(recent)} ·{' '}
+                            <span data-side={winner(recent)}>{recent.verdict}</span>
+                          </>
+                        ) : (
+                          '暂无正式结果'
+                        ),
+                      ],
+                    ] as const
+                  ).map(([k, v]) => (
                     <div key={k}>
                       <small>{k}</small>
                       {v}
@@ -636,8 +662,9 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
       <details className="panel">
         <summary>能力对比与建仓阶段</summary>
         <p>
-          {s.win + s.loss < 10 ? '有效分歧不足 10 组，样本积累中。' : ''}正式到期 {s.n} 组 · 你{' '}
-          {pct(s.human)} · AI {pct(s.ai)} · 持现 {pct(s.cash)} · 持有 {pct(s.hold)}
+          {s.win + s.loss < 10 ? '有效分歧不足 10 组，样本积累中。' : ''}正式到期 {s.n} 组 ·{' '}
+          <span data-side="human">你 {pct(s.human)}</span> ·{' '}
+          <span data-side="ai">AI {pct(s.ai)}</span> · 持现 {pct(s.cash)} · 持有 {pct(s.hold)}
         </p>
         <p>
           Brier {s.brier?.toFixed(4) ?? '—'} · 固定 50% 对照 0.25 · 每万元{' '}

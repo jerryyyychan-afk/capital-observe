@@ -171,6 +171,7 @@ uniform mat3 uvMap;
 uniform vec4 rect;
 uniform vec4 lens;
 uniform vec2 tone;
+uniform vec3 coolLight, warmLight;
 uniform vec4 optics;
 uniform vec4 shape;
 uniform vec2 direction;
@@ -185,9 +186,10 @@ out vec4 result;
 vec3 tint(vec3 tex, vec2 uv){
   if(tone.x>0.){
     float l=dot(tex,vec3(.3,.59,.11));
-    if(tone.x==1.){
-      vec3 gold=vec3(170.,132.,46.)/255.;
-      tex=gold+l-dot(gold,vec3(.3,.59,.11));
+    if(tone.x==1. || tone.x==3.){
+      vec3 dye=tone.x==1.? vec3(170.,132.,46.)/255.
+        : mix(coolLight,warmLight,clamp((uv.x-.32)/.40,0.,1.));
+      tex=dye+l-dot(dye,vec3(.3,.59,.11));
       float lo=min(tex.r,min(tex.g,tex.b)),hi=max(tex.r,max(tex.g,tex.b));
       if(lo<0.) tex=l+(tex-l)*l/max(.001,l-lo);
       if(hi>1.) tex=l+(tex-l)*(1.-l)/max(.001,hi-l);
@@ -357,6 +359,8 @@ function renderer(gl: WebGL2RenderingContext) {
     viewport = loc('viewport'),
     uv = loc('uvMap'),
     tone = loc('tone'),
+    coolLight = loc('coolLight'),
+    warmLight = loc('warmLight'),
     rect = loc('rect'),
     lens = loc('lens');
   return {
@@ -378,9 +382,19 @@ function renderer(gl: WebGL2RenderingContext) {
       const inverse = new DOMMatrix(style.transform).inverse();
       const [u, v] = backdropUV(0, 0, layer, inverse);
       if (!Number.isFinite(u + v)) return false;
+      if (theme === 'battle') {
+        const tint = (name: string) =>
+          style
+            .getPropertyValue(name)
+            .trim()
+            .split(/\s+/)
+            .map((v) => Number(v) / 255);
+        gl.uniform3fv(coolLight, tint('--cool-light'));
+        gl.uniform3fv(warmLight, tint('--warm-light'));
+      }
       gl.uniform2f(
         tone,
-        theme === 'blueprint' ? 1 : theme === 'settings' ? 2 : 0,
+        theme === 'blueprint' ? 1 : theme === 'settings' ? 2 : theme === 'battle' ? 3 : 0,
         parseFloat(style.opacity),
       );
       gl.uniform1f(density, Math.max(texWidth / layer.width, texHeight / layer.height));

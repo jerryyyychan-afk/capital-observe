@@ -143,7 +143,7 @@ const pageThemes: Record<string, string> = {
   资产记录: 'records',
   配置与预算: 'allocation',
   配置执行: 'execution',
-  人机大战: 'execution',
+  人机大战: 'battle',
   主动账户: 'active',
   资本蓝图: 'blueprint',
   'FIRE 进度': 'freedom',

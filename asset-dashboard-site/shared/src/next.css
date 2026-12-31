@@ -387,6 +387,30 @@
   background-color: #aa842e;
   background-blend-mode: luminosity;
 }
+/* The two swords and both sides of the score share the same identity. */
+.app[data-theme='battle'],
+.nav[data-theme='battle'] {
+  --theme-accent: var(--duel-ai);
+  --theme-edge: #83eaff48;
+  --page-material: url('/materials/glass-mint.webp');
+  --glass-selected:
+    linear-gradient(115deg, #ffac723b, #ffffff0c 48%, #58dbff45),
+    #162b3b88;
+}
+.app[data-theme='battle'] .page-heading h1::before {
+  background: linear-gradient(var(--duel-human), var(--duel-ai));
+}
+/* The material is rotated 180deg. Both the CSS fallback and refracted
+   samples therefore run from cool to warm in texture coordinates. */
+.app[data-theme='battle']::before {
+  --cool-light: 17 141 176;
+  --warm-light: 204 101 49;
+  background-image:
+    var(--page-material),
+    linear-gradient(90deg, rgb(var(--cool-light)) 32%, rgb(var(--warm-light)) 72%);
+  background-blend-mode: luminosity, normal;
+  opacity: 0.72;
+}
 .app[data-theme='settings']::before {
   filter: saturate(0.1);
 }

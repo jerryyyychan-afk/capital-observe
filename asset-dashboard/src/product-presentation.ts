@@ -1,7 +1,7 @@
 // Generated from actual frontend source; run scripts/generate-product-presentation.mjs.
 export const presentation = {
   "sourceHashes": {
-    "src/App.tsx": "db4db4e0cf3ce8d0d82b20314b887affc52977ad6f45d11fe604830708e721c1",
+    "src/App.tsx": "d2eae90d5437e3c752de548f66523a087a62e39c1f5ba65870815527e7d6e7af",
     "src/ActiveAccount.tsx": "996413520629f6233fc90d38aea88057b74f384a508037d0922654763e0c5791",
     "src/Vault.tsx": "d4f36e97c8863478b2c334d6796b153d46e29c120d98a8dcd3f4478356bac439",
     "src/Blueprint.tsx": "046d2c79c510af5579b0d993e4ebe7af79f3cb9a6ae559befb216e81f4d0ce93",
