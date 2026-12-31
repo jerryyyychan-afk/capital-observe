@@ -227,7 +227,7 @@ test('Shanghai New Year, deadline and first-known data guard official eligibilit
   assert.ok(exclusion(x, first, { status: 'insufficient_data' } as Review));
   assert.equal(
     benchmarkStart('CSI300', '2027-01-04', '2027-01-04T07:00:00.000Z').benchmarkDay,
-    '2027-01-05',
+    '2027-01-04',
   );
   assert.equal(
     benchmarkStart('SP500', '2027-01-04', '2027-01-04T07:00:00.000Z').benchmarkDay,

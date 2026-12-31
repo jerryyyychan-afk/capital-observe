@@ -9,6 +9,9 @@ import {
   closures,
   marketDay,
   coverage,
+  benchmarkStart,
+  usMarket,
+  closeStamp,
   withDividends,
   type RecordValue,
   type Code,
@@ -34,7 +37,7 @@ export async function scope() {
   return digest(runtime.OWNER_EMAIL.toLowerCase());
 }
 
-export async function quotes(limit: string) {
+export async function quotes(limit: string, cutoff = limit) {
   const q = await db
     .prepare(
       "SELECT version,asset,day,recorded_at,payload FROM cost_events WHERE kind='quote' AND recorded_at<=? AND day<=? ORDER BY version",
@@ -42,12 +45,24 @@ export async function quotes(limit: string) {
     .bind(limit, local(limit))
     .all<any>();
   const latest = new Map<string, any>();
-  for (const r of q.results)
-    latest.set(r.asset + ":" + r.day, {
-      ...JSON.parse(r.payload),
+  for (const r of q.results) {
+    const key = r.asset + ":" + r.day;
+    const quote = JSON.parse(r.payload);
+    if (!quote.closed && closeStamp(r.day, usMarket(r.asset)) > cutoff)
+      continue;
+    // Only the first terminal print may arrive after the market cutoff.
+    if (r.recorded_at > cutoff) {
+      if (latest.has(key) || quote.closed) continue;
+      delete quote.usdGold;
+      delete quote.fx;
+      delete quote.fxDate;
+    }
+    latest.set(key, {
+      ...quote,
       version: r.version,
       acquired: r.recorded_at,
     });
+  }
   return [...latest.values()].sort((x, y) => x.date.localeCompare(y.date));
 }
 
@@ -180,7 +195,19 @@ async function observationsAt(
   history = false,
   batch?: string,
   compact = false,
+  cutoff = stamp,
 ): Promise<RecordValue[]> {
+  // Restrict all version and latest-observation lookups to the same time
+  // horizon. Late delivery needs a provable publication time or the close itself.
+  const restricted = cutoff < stamp;
+  const prefix = restricted
+    ? `WITH eligible AS (
+    SELECT * FROM research_observations WHERE owner=? AND created<=? AND observed<=?
+    AND (created<=? OR (revision=1 AND
+      (json_extract(payload,'$.published_at')<=? OR
+       (series='DIVIDEND_CLOSE' AND observed=? AND json_extract(payload,'$.published_at') IS NULL))))
+  ) `
+    : "";
   const sql =
     "SELECT o.*, (SELECT n.created FROM research_observations n WHERE n.owner=o.owner AND n.series=o.series AND n.observed=o.observed AND n.revision=o.revision+1 AND n.created<=?) superseded, (SELECT first.created FROM research_observations first WHERE first.owner=o.owner AND first.series=o.series AND first.observed=o.observed AND first.revision=1) first_time FROM research_observations o WHERE o.owner=? AND o.created<=?" +
     (batch ? " AND o.batch=?" : "") +
@@ -192,8 +219,13 @@ async function observationsAt(
       : "") +
     " ORDER BY o.observed DESC,o.version DESC";
   const r = await db
-    .prepare(sql)
+    .prepare(
+      restricted
+        ? prefix + sql.replaceAll("research_observations", "eligible")
+        : sql,
+    )
     .bind(
+      ...(restricted ? [owner, stamp, cutoff, cutoff, cutoff, cutoff] : []),
       stamp,
       owner,
       stamp,
@@ -214,12 +246,27 @@ async function observationsAt(
     digest: x.digest,
   }));
 }
-export async function marketSnapshot(stamp: string) {
+export async function marketSnapshot(stamp: string, cutoff = stamp) {
   const [base, data] = await Promise.all([
-    quotes(stamp),
-    observationsAt(await scope(), stamp, false, undefined, true),
+    quotes(stamp, cutoff),
+    observationsAt(await scope(), stamp, false, undefined, true, cutoff),
   ]);
   return { prices: withDividends(base, data), data };
+}
+export async function reviewSource(
+  stamp: string,
+  market?: Awaited<ReturnType<typeof marketSnapshot>>,
+) {
+  const live = market ?? (await marketSnapshot(stamp));
+  // At a Shanghai same-day confirmation only domestic assets can already
+  // have closed. US instruments use the trade date in New York.
+  const { marketCutoff } = benchmarkStart("CSI300", local(stamp), stamp);
+  const cn =
+    marketCutoff < stamp ? await marketSnapshot(stamp, marketCutoff) : live;
+  return (asset: Asset) => {
+    const { prices, data } = usMarket(asset) ? live : cn;
+    return coverage(asset, prices, data, stamp);
+  };
 }
 export async function readMarket(name: string, args: any) {
   const stamp = args.as_of ? instant(args.as_of) : now();
@@ -227,13 +274,13 @@ export async function readMarket(name: string, args: any) {
   if (args.from && args.to && args.from > args.to)
     throw Error("起止日期顺序错误");
   if (name === "get_research_coverage") {
-    const { prices, data } = await marketSnapshot(stamp);
+    const evidence = await reviewSource(stamp);
     return {
       as_of: stamp,
       assets: (Object.keys(requirements) as Asset[])
         .filter((a) => !args.asset || args.asset === a)
         .map((a) => {
-          const { facts, ...report } = coverage(a, prices, data, stamp);
+          const { facts, ...report } = evidence(a);
           return report;
         }),
       catalog: codes

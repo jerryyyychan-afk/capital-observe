@@ -95,12 +95,11 @@ export const executionTools = [
   {
     name: 'create_execution_entry',
     description:
-      '用户授权后在现有独立账本创建一笔买入或卖出（赎回），人民币元；不下单、不扣款、不修改实际资产。必须先读修订号，成功后按返回ID再次回读。自动定投已入账且计入汇总，无需逐笔确认。关联定投必须带plan_id；若该日记录已存在，返回existing_entry_id，只有用户要求更正时才调用update_execution_entry，不能重复新增。失败不得称保存成功。手动买卖整批记账、逐笔回读后，同一轮按每笔 next_review 调用 claim_reviews({entry_id})，据冻结资料 seal_review，再用 get_review 核对回执后统一反馈，无需二次确认。失败先回读，严禁重记。',
+      '用户授权后在现有独立账本创建一笔买入或卖出（赎回），人民币元。未指定交易日期时省略 date，默认服务端北京时间当天，禁止沿用日报或上笔日期。不下单、不扣款、不修改实际资产。必须先读修订号，成功后按返回ID再次回读。自动定投已入账且计入汇总，无需逐笔确认。关联定投必须带plan_id；若该日记录已存在，返回existing_entry_id，只有用户要求更正时才调用update_execution_entry，不能重复新增。失败不得称保存成功。手动买卖整批记账、逐笔回读后，同一轮按每笔 next_review 调用 claim_reviews({entry_id})，据冻结资料 seal_review，再用 get_review 核对回执后统一反馈，无需二次确认。失败先回读，严禁重记。',
     inputSchema: object({ ...common, ...entryFields, plan_id: id }, [
       ...required,
       'asset',
       'side',
-      'date',
       'amount_yuan',
       'execution_status',
     ]),
@@ -348,7 +347,7 @@ export async function writeExecution(
       reject('EMPTY_CHANGE', '请提供更正字段');
     if (old && old.currency !== 'CNY') reject('CURRENCY_UNSUPPORTED', '此工具仅支持人民币记录');
     if (updating && !args.reason?.trim()) reject('REASON_REQUIRED', '请说明更正原因');
-    const day = changes.date ?? old?.tradeDate ?? old?.plannedDate;
+    const day = changes.date ?? old?.tradeDate ?? old?.plannedDate ?? localTime(now,'Asia/Shanghai').date;
     const status =
       changes.execution_status ?? (old && executionConfirmed(old) ? 'confirmed' : 'unconfirmed');
     const pid = old?.planId ?? args.plan_id;

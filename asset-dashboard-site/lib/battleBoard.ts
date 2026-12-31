@@ -10,12 +10,13 @@ import {
   now,
   plus,
 } from "./battle";
-import { marketSnapshot, readMarket, writeMarket } from "./market";
 import {
-  coverage as evidence,
-  holiday,
-  benchmark,
-} from "../shared/src/research.ts";
+  marketSnapshot,
+  reviewSource,
+  readMarket,
+  writeMarket,
+} from "./market";
+import { holiday, benchmark } from "../shared/src/research.ts";
 import { combined } from "./portfolio";
 import { runtime } from "./server";
 import { settingsAt } from "./domain";
@@ -35,7 +36,8 @@ import {
   seasonStats,
   matches,
   verdict,
-  officialRule,
+  isOfficialRule,
+  benchmarkValue,
   type Tape,
   type Duel,
   type Board,
@@ -155,9 +157,9 @@ async function build(detail: boolean, save = false): Promise<Board> {
     const research = kind === "research" || kind === "official";
     const official =
       kind === "official" &&
-      input?.rules === officialRule &&
+      isOfficialRule(input?.rules) &&
       original?.review?.official === true &&
-      original.review.rule === officialRule &&
+      original.review.rule === input.rules &&
       original.sealed <= original.deadline &&
       original.review.digest === original.digest &&
       input.season === Number(recorded.slice(0, 4));
@@ -177,6 +179,9 @@ async function build(detail: boolean, save = false): Promise<Board> {
         : c
           ? (settingsAt(c.state, recorded)?.returns.bank ?? null)
           : null;
+    const price = tape[t.asset]?.get(day);
+    const priced = !!benchmarkValue(t.asset, price);
+    const origin = original?.input;
     const status = mate
       ? sell
         ? "渠道迁移"
@@ -188,9 +193,13 @@ async function build(detail: boolean, save = false): Promise<Board> {
           : review
             ? original.review.late
               ? "迟到点评"
-              : review.status === "insufficient_data"
-                ? "资料不足"
-                : "已封存"
+              : origin?.stale?.length && kind === "official"
+                ? "研究资料过期 · 未计分"
+                : review.status === "insufficient_data"
+                  ? "资料不足"
+                  : official && !priced
+                    ? "已封存 · 等待起价"
+                    : "已封存"
             : stamp >= plus(input.first, 86400)
               ? "超时 · 未计分"
               : stamp > ev.deadline
@@ -227,7 +236,26 @@ async function build(detail: boolean, save = false): Promise<Board> {
       rawFen,
       kind,
       status,
-      estimated: !t.priceDate,
+      estimated: origin?.pricing_basis
+        ? !["actual_price_date", "product_rule"].includes(origin.pricing_basis)
+        : !t.priceDate,
+      ...(kind === "official"
+        ? {
+            timing: origin.timing,
+            pricing_basis:
+              day !== origin.benchmarkDay
+                ? "holiday_adjusted"
+                : origin.pricing_basis,
+            pricing_status: priced ? "priced" : "waiting",
+            benchmark_price: priced ? price : undefined,
+            reference_date: origin.reference_date,
+            market_cutoff: origin.marketCutoff,
+            snapshot_frozen_at: origin.snapshot_frozen_at,
+            recorded_at: origin.recorded_at ?? origin.first,
+            grace_fields: origin.grace_fields,
+          }
+        : {}),
+      review_status: original?.status,
       version: ev?.rev,
       bp: research ? (review?.p_user_win_bp ?? null) : null,
       reviewId: original?.review_id,
@@ -266,6 +294,13 @@ async function build(detail: boolean, save = false): Promise<Board> {
     }
     if (fen && (detail || official))
       row.results = periods.map((h) => settle(tape, row, h, today));
+    row.settlement_status = !official
+      ? "excluded"
+      : !priced
+        ? "waiting_price"
+        : row.results.some((r) => r.h === 60 && r.d != null)
+          ? "settled"
+          : "pending";
     const id = owner + ":" + row.id;
     if (detail) {
       row.history = history;
@@ -300,7 +335,7 @@ async function build(detail: boolean, save = false): Promise<Board> {
           other: row.transfer?.other,
           rev: row.version,
           rule: row.rule,
-          ...(row.rule === officialRule
+          ...(isOfficialRule(row.rule)
             ? {
                 season: row.season,
                 official: row.official,
@@ -331,9 +366,10 @@ async function build(detail: boolean, save = false): Promise<Board> {
     x.group.push(x.id);
     grouped.set(k, x.group);
   }
-  const coverage = detail
+  const evidence = detail ? await reviewSource(stamp, { prices, data }) : null;
+  const coverage = evidence
     ? assets.map((asset) => {
-        const { facts, ...view } = evidence(asset, prices, data, stamp);
+        const { facts, ...view } = evidence(asset);
         return view;
       })
     : [];
@@ -430,6 +466,19 @@ export async function battleCall(name: string, args: any): Promise<unknown> {
       rule: current?.input.rules,
       official: match?.official ?? false,
       excludedReason: match?.excludedReason,
+      review_status: original?.status,
+      pricing_status: match?.pricing_status,
+      settlement_status: match?.settlement_status,
+      benchmark_day: match?.day,
+      pricing_basis: match?.pricing_basis,
+      benchmark_price: match?.benchmark_price,
+      timing: match?.timing,
+      market_cutoff: match?.market_cutoff,
+      reference_date: match?.reference_date,
+      recorded_at: match?.recorded_at,
+      snapshot_frozen_at: match?.snapshot_frozen_at,
+      review_deadline: match?.deadline,
+      grace_fields: match?.grace_fields,
       verdict: match?.verdict,
       season: current?.input.season,
       status: original?.status ?? "missing",
@@ -445,7 +494,10 @@ export async function battleCall(name: string, args: any): Promise<unknown> {
       (!args.rule || args.rule === x.rule) &&
       (!args.asset || args.asset === x.asset) &&
       (!args.year || Number(x.recorded.slice(0, 4)) === args.year) &&
-      (!args.status || args.status === x.status) &&
+      (!args.timing || args.timing === x.timing) &&
+      (!args.status ||
+        args.status === x.status ||
+        (args.status === "已封存" && x.status.startsWith("已封存"))) &&
       (!args.entry_id || x.id === args.entry_id) &&
       (!args.ids || args.ids.includes(x.id)) &&
       (!args.from || x.recorded >= args.from) &&
@@ -468,6 +520,9 @@ export async function battleCall(name: string, args: any): Promise<unknown> {
       official:
         args.rule !== rules && year >= 2027 && b.official && year <= b.year,
       summary: seasonStats(sample, b.asOf),
+      waiting_for_price: sample.filter(
+        (x) => x.official && x.pricing_status === "waiting",
+      ).length,
       officialEntries: sample.filter((x) => x.official).length,
       researchSealed: rows.filter((x) => x.kind === "research" && x.sealed)
         .length,

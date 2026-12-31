@@ -165,7 +165,7 @@ export function ExecutionPanel({ hosted, version,onBudget }: { onBudget?:(b:Budg
       setEntry({
         asset: a,
         side: q.get('action') === 'sell' ? 'sell' : 'buy',
-        date: q.get('date') || today(),
+        date: today(),
         amount: '',
       });
       setView('entry');

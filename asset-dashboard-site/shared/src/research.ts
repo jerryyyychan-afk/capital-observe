@@ -1,6 +1,6 @@
 import { CHINA_CALENDARS } from './china-calendar.ts';
 import { validDate } from './domain.ts';
-import { nextDay, requirements, type Fact } from './battle.ts';
+import { nextDay, requirements, factUsable, type Fact } from './battle.ts';
 import type { Asset } from './execution.ts';
 
 const spec = (
@@ -146,6 +146,36 @@ export function closeStamp(day: string, us: boolean) {
   ].includes(day);
   return new Date(Date.parse(t) + ((early ? 13 : 16) - h) * 3600000).toISOString();
 }
+export function openStamp(day: string, us: boolean) {
+  if (!us) return day + 'T01:30:00.000Z';
+  const base = day + 'T20:00:00.000Z';
+  return new Date(
+    Date.parse(base) + (9.5 - Number(ny.format(new Date(base)).slice(-2))) * 3600000,
+  ).toISOString();
+}
+export const usMarket = (asset: Asset) => asset === 'SP500' || asset === 'NASDAQ100';
+function session(day: string, us: boolean, closed: Set<string>, step = 1) {
+  while (holiday(day, us) || closed.has(day)) day = nextDay(day, step);
+  return day;
+}
+function latestClose(stamp: string, us: boolean, closed: Set<string>) {
+  const d = marketDay(stamp, us);
+  return session(closeStamp(d, us) > stamp ? nextDay(d, -1) : d, us, closed, -1);
+}
+// Only close-derived evidence can bridge a missing print. A late import
+// never restarts the clock. The next open is already outside the interval.
+function closeWindow(day: string, us: boolean, closed: Set<string>, asOf: string) {
+  const due = session(nextDay(day), us, closed);
+  const fresh_until = closeStamp(due, us);
+  const valid_until = openStamp(session(nextDay(due), us, closed), us);
+  const freshness =
+    asOf < fresh_until
+      ? ('fresh' as const)
+      : asOf < valid_until
+        ? ('grace' as const)
+        : ('expired' as const);
+  return { fresh_until, valid_until, freshness };
+}
 export function expiry(day: string, us: boolean, sessions: number, closed: Set<string>) {
   let d = day;
   while (sessions > 0) {
@@ -233,7 +263,9 @@ export function validity(r: RecordValue, asOf: string, calendar: ReturnType<type
     r.frequency === 'weekly'
       ? new Date(Date.parse(r.observed_at) + 10 * 86400000).toISOString()
       : expiry(d, us, series[r.series_id].sessions, us ? calendar.us : calendar.cn);
-  return { valid_until, valid: asOf >= r.available_at && asOf < valid_until };
+  const span =
+    r.series_id === 'DIVIDEND_CLOSE' ? closeWindow(d, false, calendar.cn, asOf) : { valid_until };
+  return { ...span, valid: factUsable({ acquired: r.available_at, ...span }, asOf) };
 }
 export function withDividends(quotes: QuotePoint[], data: RecordValue[]) {
   const prices = quotes.slice(),
@@ -256,6 +288,8 @@ export function withDividends(quotes: QuotePoint[], data: RecordValue[]) {
   return prices.sort((a, b) => a.date.localeCompare(b.date));
 }
 export type Evidence = Fact & {
+  freshness?: 'fresh' | 'grace' | 'expired';
+  fresh_until?: string;
   collected: string;
   observed: string;
   valid_until: string;
@@ -298,43 +332,60 @@ export function coverage(asset: Asset, prices: QuotePoint[], data: RecordValue[]
       basis: r.basis,
       window: r.window,
       digest: r.digest,
-      valid_until: validity(r, asOf, cal).valid_until,
+      ...(r.series_id === 'DIVIDEND_CLOSE'
+        ? closeWindow(marketDay(r.observed_at, false), false, cal.cn, asOf)
+        : { valid_until: validity(r, asOf, cal).valid_until }),
     });
   }
   const valid = prices.filter(
-    (p) => p.asset === asset && !p.closed && p.price > 0 && p.acquired <= asOf,
+    (p) =>
+      p.asset === asset &&
+      !p.closed &&
+      p.price > 0 &&
+      p.acquired <= asOf &&
+      closeStamp(p.date, us) <= asOf &&
+      !holiday(p.date, us) &&
+      !closed.has(p.date),
   );
   const p = valid.at(-1);
   if (p) {
-    const until = expiry(p.date, us, 1, closed);
+    const span = closeWindow(p.date, us, closed, asOf);
     const put = (
       field: string,
       value: number,
       unit: string,
       inputs: QuotePoint[] = [p],
-      end = until,
+      end?: string,
+      reference = p,
     ) => {
-      const acquired = inputs.reduce((d, q) => (q.acquired > d ? q.acquired : d), p.acquired);
+      const acquired = inputs.reduce(
+        (d, q) => (q.acquired > d ? q.acquired : d),
+        reference.acquired,
+      );
       add(field, {
         series_id: field,
         value,
         unit,
-        source: p.source,
-        market: p.date,
+        source: reference.source,
+        market: reference.date,
         published: null,
-        observed: closeStamp(p.date, us),
+        observed: closeStamp(reference.date, us),
         acquired,
         collected: acquired,
         source_name: '站点基准行情',
-        version: p.version,
-        valid_until: end,
-        fxDate: p.fxDate,
+        version: reference.version,
+        ...(end
+          ? { valid_until: end }
+          : reference === p
+            ? span
+            : closeWindow(reference.date, us, closed, asOf)),
+        fxDate: reference.fxDate,
         inputs: inputs.map((q) => q.asset + ':' + q.date + ':' + q.version),
       });
     };
     if (asset !== 'DIVIDEND')
       put(asset === 'GOLD' ? 'cnyGold' : 'close', p.price, asset === 'GOLD' ? '元/克' : '点');
-    if (p.fx) put('fx', p.fx, 'CNY/USD');
+    if (p.fx) put('fx', p.fx, 'CNY/USD', [p], span.fresh_until);
     if (p.usdGold) put('usdGold', p.usdGold, 'USD/oz', [p], expiry(p.date, true, 1, cal.us));
     const last = valid.slice(-21);
     let continuous = 1;
@@ -369,14 +420,40 @@ export function coverage(asset: Asset, prices: QuotePoint[], data: RecordValue[]
           b = index.find((q) => q.date === p.date);
         if (a && b)
           put('relativeCSI300', gain - (b.price / a.price - 1), 'ratio', [start, p, a, b]);
+        else if (!b && span.freshness === 'fresh') {
+          // Dividend may arrive before CSI300. Use only the previous complete
+          // window through its own deadline, never mix unequal dates.
+          const prev = valid.at(-2)!,
+            prior = valid.at(-22);
+          const left = index.find((q) => q.date === prior?.date),
+            right = index.find((q) => q.date === prev.date);
+          if (
+            prior &&
+            left &&
+            right &&
+            session(nextDay(prior.date), us, closed) === start.date &&
+            closeWindow(prev.date, us, closed, asOf).freshness === 'grace'
+          )
+            put(
+              'relativeCSI300',
+              prev.price / prior.price - right.price / left.price,
+              'ratio',
+              [prior, prev, left, right],
+              undefined,
+              prev,
+            );
+        }
       }
     }
   }
   const required = requirements[asset],
-    available = required.filter((k) => all[k]?.valid_until > asOf),
+    available = required.filter((k) => factUsable(all[k], asOf)),
     missing = required.filter((k) => !all[k]),
-    stale = required.filter((k) => all[k] && all[k].valid_until <= asOf);
-  const facts = Object.fromEntries(Object.entries(all).filter(([, f]) => f.valid_until > asOf));
+    stale = required.filter((k) => all[k] && !factUsable(all[k], asOf));
+  const facts = Object.fromEntries(Object.entries(all).filter(([, f]) => factUsable(f, asOf)));
+  const grace_fields = Object.keys(facts).filter((k) => facts[k].freshness === 'grace');
+  const waiting_for_sync = grace_fields.length > 0;
+  const grace_until = waiting_for_sync ? facts[grace_fields[0]].valid_until : null;
   const reasons = Object.fromEntries(
     [...missing, ...stale].map((k) => [
       k,
@@ -395,6 +472,17 @@ export function coverage(asset: Asset, prices: QuotePoint[], data: RecordValue[]
     available,
     missing,
     stale,
+    reference_date: waiting_for_sync ? facts[grace_fields[0]].market : (p?.date ?? null),
+    expected_date: latestClose(asOf, us, closed),
+    freshness:
+      available.length !== required.length
+        ? ('expired' as const)
+        : waiting_for_sync
+          ? ('grace' as const)
+          : ('fresh' as const),
+    grace_fields,
+    grace_until,
+    waiting_for_sync,
     ready: available.length === required.length,
     updated_at: Object.values(all)
       .map((f) => f.acquired)
@@ -408,21 +496,41 @@ export function coverage(asset: Asset, prices: QuotePoint[], data: RecordValue[]
   };
 }
 
-// Category entries have no product NAV. Fix the benchmark convention at confirmation,
-// never select a starting price using later performance or a missing quote.
+// Independent of the entry clock. Product dates must come from an actual
+// submission and verified calendar, never an inferred submission time.
 export function benchmarkStart(
   asset: Asset,
   recorded: string,
   first: string,
   priceDate?: string | null,
+  productDate?: string,
+  closed = new Set<string>(),
 ) {
-  const us = asset === 'SP500' || asset === 'NASDAQ100';
-  let day = priceDate ?? recorded;
-  if (!priceDate) while (holiday(day, us) || closeStamp(day, us) <= first) day = nextDay(day);
-  const close = closeStamp(day, us);
+  const us = usMarket(asset);
+  const open = session(recorded, us, closed);
+  const actual = priceDate && priceDate >= recorded && session(priceDate, us, closed) === priceDate;
+  const mapped = productDate && productDate >= recorded;
+  const day = actual ? priceDate : mapped ? session(productDate, us, closed) : open;
+  const close = closeStamp(recorded, us);
+  const timing =
+    open !== recorded
+      ? 'closed'
+      : first >= close
+        ? 'after_close'
+        : first < openStamp(recorded, us)
+          ? 'pre_open'
+          : 'intraday';
   return {
     benchmarkDay: day,
-    marketCutoff: close,
-    scoringLimits: day < recorded || holiday(day, us) || close <= first ? ['计价日已过或休市'] : [],
+    pricing_basis: actual
+      ? 'actual_price_date'
+      : mapped
+        ? 'product_rule'
+        : open === recorded
+          ? 'trade_date_proxy'
+          : 'holiday_adjusted',
+    timing,
+    marketCutoff: timing === 'after_close' ? close : first,
+    scoringLimits: [] as string[],
   };
 }

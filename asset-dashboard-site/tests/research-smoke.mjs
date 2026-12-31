@@ -56,11 +56,10 @@ const quoteSrc = "https://fixture.invalid/test";
 const before = await call("read_config_execution");
 const at = new Date().toISOString(),
   today = marketDay(at, false);
-let day = today;
-while (holiday(day, false) || closeStamp(day, false) > at) {
-  day = nextDay(day, -1);
-  if (!holiday(day, false)) break;
-}
+// The price ingestion endpoint opens at 16:00 Shanghai. Before then,
+// exercise grace with the last accepted print instead of sending a rejected quote.
+let day = today + "T08:00:00.000Z" > at ? nextDay(today, -1) : today;
+while (holiday(day, false)) day = nextDay(day, -1);
 const dates = [];
 for (let d = day; dates.length < 22; d = nextDay(d, -1))
   if (!holiday(d, false)) dates.unshift(d);
@@ -69,7 +68,8 @@ const obs = (series_id, value, date = day) => ({
   value,
   unit: series_id === "DIVIDEND_CLOSE" ? "points" : "%",
   observed_at: closeStamp(date, false),
-  published_at: null,
+  // The fake issuer publishes at close, even when this suite runs later.
+  published_at: closeStamp(date, false),
   collected_at: at,
   source_name: "QA",
   source_url: quoteSrc,
@@ -113,7 +113,7 @@ const old = (
   })
 ).observations[0];
 assert.equal(old.value, 2.12);
-assert.equal(old.published_at, null);
+assert.equal(old.published_at, closeStamp(day, false));
 assert.equal((await call("read_config_execution")).revision, before.revision);
 const prior = await call("read_config_execution");
 assert.deepEqual(before.budget, prior.budget);

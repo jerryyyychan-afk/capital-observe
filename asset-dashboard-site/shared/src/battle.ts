@@ -2,7 +2,14 @@ import type { Asset, Trade } from './execution.ts';
 import { automatic, tradeDay } from './budget.ts';
 import { executionConfirmed } from './capitalPlan.ts';
 export const rules = 'v2.1-research';
-export const officialRule = 'v2.2-official';
+export const legacyRule = 'v2.2-official';
+export const officialRule = 'v2.3-official';
+export const isOfficialRule = (v?: string) => v === officialRule || v === legacyRule;
+// Coverage and sealing both use the same exclusive expiry and the original
+// server knowledge boundary. Grace is calculated once per close, never at seal.
+export function factUsable(f: Pick<Fact, 'acquired' | 'valid_until'> | undefined, stamp: string) {
+  return !!f?.acquired && f.acquired <= stamp && !!f.valid_until && stamp < f.valid_until;
+}
 export const seasonStart = '2026-12-31T16:00:00.000Z';
 export function seasonAt(stamp: string) {
   const official = Date.parse(stamp) >= Date.parse(seasonStart);
@@ -18,6 +25,8 @@ export function exclusion(
     kind: string;
     missing: string[];
     scoringLimits?: string[];
+    stale?: string[];
+    marketCutoff?: string | null;
     facts: Record<string, Fact>;
     asset: Asset;
     benchmarkDay?: string;
@@ -28,7 +37,7 @@ export function exclusion(
 ) {
   if (
     input.kind !== 'official' ||
-    input.rules !== officialRule ||
+    !isOfficialRule(input.rules) ||
     !seasonAt(input.first).official ||
     input.cutoff !== input.first ||
     input.day !== new Date(Date.parse(input.first) + 28800000).toISOString().slice(0, 10)
@@ -38,16 +47,18 @@ export function exclusion(
     return '超出 15 分钟封存期';
   if (input.scoringLimits?.length || !input.benchmarkDay)
     return input.scoringLimits?.join('、') || '缺少基准计价日';
+  if (input.rules === officialRule && input.stale?.length) return '研究资料过期 · 未计分';
   if (
     input.missing.length ||
     input.rate == null ||
     requirements[input.asset].some((k) => {
-      const fact = input.facts[k] as (Fact & { valid_until?: string }) | undefined;
+      const f = input.facts[k];
       return (
-        !fact?.acquired ||
-        fact.acquired > input.first ||
-        !fact.valid_until ||
-        fact.valid_until <= input.first
+        !factUsable(f, input.first) ||
+        (input.rules === officialRule &&
+          !!input.marketCutoff &&
+          ((!!f.observed && f.observed > input.marketCutoff) ||
+            (!!f.published && f.published > input.marketCutoff)))
       );
     }) ||
     (review && (review.status !== 'scored' || review.missing.length > 0))
@@ -101,6 +112,8 @@ export const probability = (bp: number | null) =>
 export const periods = [5, 20, 60, 250];
 export type Fact = {
   series_id: string;
+  valid_until?: string;
+  observed?: string;
   value: number;
   unit: string;
   source: string;
@@ -199,13 +212,15 @@ export type Result = {
 export type Tape = Partial<Record<Asset, Map<string, Price>>>;
 export const nextDay = (d: string, days = 1) =>
   new Date(Date.parse(d) + days * 86400000).toISOString().slice(0, 10);
-const value = (a: Asset, p?: Price) =>
-  p?.price &&
-  (['SP500', 'NASDAQ100'].includes(a)
-    ? p.fx && p.fxDate && p.fxDate <= p.date
-      ? p.price * p.fx
-      : 0
-    : p.price);
+export const benchmarkValue = (a: Asset, p?: Price) =>
+  !p?.price || p.closed || p.price <= 0
+    ? 0
+    : ['SP500', 'NASDAQ100'].includes(a)
+      ? p.fx && p.fxDate && p.fxDate <= p.date
+        ? p.price * p.fx
+        : 0
+      : p.price;
+const value = benchmarkValue;
 export const natural = (d: string, e: string) => (Date.parse(e) - Date.parse(d)) / 86400000;
 export function settle(t: Tape, path: Path, h: number, end: string): Result {
   const { asset, day, rate, side, from, switchOn } = path;
@@ -336,6 +351,17 @@ export type Duel = Path & {
   status: string;
   created: string;
   estimated: boolean;
+  timing?: 'after_close' | 'intraday' | 'pre_open' | 'closed';
+  pricing_basis?: 'actual_price_date' | 'product_rule' | 'trade_date_proxy' | 'holiday_adjusted';
+  pricing_status?: 'waiting' | 'priced';
+  benchmark_price?: Price;
+  review_status?: string;
+  settlement_status?: 'waiting_price' | 'pending' | 'settled' | 'excluded';
+  reference_date?: string;
+  grace_fields?: string[];
+  market_cutoff?: string;
+  snapshot_frozen_at?: string;
+  recorded_at?: string;
   bp: number | null;
   reason: string;
   results: Result[];

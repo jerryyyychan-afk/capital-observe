@@ -57,7 +57,7 @@
     },
     {
       "name": "create_execution_entry",
-      "description": "用户授权后在现有独立账本创建一笔买入或卖出（赎回），人民币元；不下单、不扣款、不修改实际资产。必须先读修订号，成功后按返回ID再次回读。自动定投已入账且计入汇总，无需逐笔确认。关联定投必须带plan_id；若该日记录已存在，返回existing_entry_id，只有用户要求更正时才调用update_execution_entry，不能重复新增。失败不得称保存成功。手动买卖整批记账、逐笔回读后，同一轮按每笔 next_review 调用 claim_reviews({entry_id})，据冻结资料 seal_review，再用 get_review 核对回执后统一反馈，无需二次确认。失败先回读，严禁重记。",
+      "description": "用户授权后在现有独立账本创建一笔买入或卖出（赎回），人民币元。未指定交易日期时省略 date，默认服务端北京时间当天，禁止沿用日报或上笔日期。不下单、不扣款、不修改实际资产。必须先读修订号，成功后按返回ID再次回读。自动定投已入账且计入汇总，无需逐笔确认。关联定投必须带plan_id；若该日记录已存在，返回existing_entry_id，只有用户要求更正时才调用update_execution_entry，不能重复新增。失败不得称保存成功。手动买卖整批记账、逐笔回读后，同一轮按每笔 next_review 调用 claim_reviews({entry_id})，据冻结资料 seal_review，再用 get_review 核对回执后统一反馈，无需二次确认。失败先回读，严禁重记。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -133,7 +133,6 @@
           "user_confirmed",
           "asset",
           "side",
-          "date",
           "amount_yuan",
           "execution_status"
         ],
@@ -558,7 +557,7 @@
     },
     {
       "name": "get_research_coverage",
-      "description": "日报采集前核查五类资产所需指标、缺项、过期、数据口径、自动计算值和研究可评状态。",
+      "description": "日报采集前核查五类资产所需指标、缺项、过期、数据口径、自动计算值和研究可评状态。fresh 有效，grace 允许用上期行情评审，expired 不可评审。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -671,7 +670,7 @@
     },
     {
       "name": "get_review",
-      "description": "按原交易 ID 读取正式或研究点评、封存时间、冻结事实和历史版本。",
+      "description": "按原交易 ID 读取正式或研究点评、封存时间、冻结事实、行情宽限、计价状态和历史版本。",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -694,10 +693,19 @@
     },
     {
       "name": "list_review_summaries",
-      "description": "只读查询人机大战。北京时间 2027 年起按原交易年统计正式 T+60 分歧；研究与回放不计分。支持年份、标的、交易 ID 和分页。",
+      "description": "只读查询人机大战。北京时间 2027 年起按原交易年统计正式 T+60 分歧；研究与回放不计分。支持年份、标的、交易 ID、记录时段 timing 和分页。",
       "inputSchema": {
         "type": "object",
         "properties": {
+          "timing": {
+            "type": "string",
+            "enum": [
+              "intraday",
+              "after_close",
+              "pre_open",
+              "closed"
+            ]
+          },
           "entry_id": {
             "type": "string",
             "maxLength": 200
@@ -759,10 +767,19 @@
     },
     {
       "name": "get_battle_summary",
-      "description": "只读查询人机大战。北京时间 2027 年起按原交易年统计正式 T+60 分歧；研究与回放不计分。支持年份、标的、交易 ID 和分页。",
+      "description": "只读查询人机大战。北京时间 2027 年起按原交易年统计正式 T+60 分歧；研究与回放不计分。支持年份、标的、交易 ID、记录时段 timing 和分页。",
       "inputSchema": {
         "type": "object",
         "properties": {
+          "timing": {
+            "type": "string",
+            "enum": [
+              "intraday",
+              "after_close",
+              "pre_open",
+              "closed"
+            ]
+          },
           "entry_id": {
             "type": "string",
             "maxLength": 200
@@ -824,10 +841,19 @@
     },
     {
       "name": "list_cases",
-      "description": "只读查询人机大战。北京时间 2027 年起按原交易年统计正式 T+60 分歧；研究与回放不计分。支持年份、标的、交易 ID 和分页。",
+      "description": "只读查询人机大战。北京时间 2027 年起按原交易年统计正式 T+60 分歧；研究与回放不计分。支持年份、标的、交易 ID、记录时段 timing 和分页。",
       "inputSchema": {
         "type": "object",
         "properties": {
+          "timing": {
+            "type": "string",
+            "enum": [
+              "intraday",
+              "after_close",
+              "pre_open",
+              "closed"
+            ]
+          },
           "entry_id": {
             "type": "string",
             "maxLength": 200

@@ -29,8 +29,39 @@ const side = (s: string) => (s === 'sell' ? '卖出' : '买入');
 const route = (x: Duel) => (x.side === 'sell' ? '持现 vs 继续持有' : '持有 vs 等额现金');
 const winner = (x?: Duel) =>
   x?.verdict === '你赢' ? 'human' : x?.verdict === 'AI 赢' ? 'ai' : undefined;
+const timingLabel = (x: Duel) =>
+  x.timing
+    ? {
+        intraday: '盘中记录',
+        after_close: '收盘后记录',
+        pre_open: '开盘前记录',
+        closed: '休市日记录',
+      }[x.timing]
+    : '未分类';
+const pricingLabel = (x: Duel) =>
+  x.pricing_basis
+    ? {
+        actual_price_date: '实际计价日',
+        product_rule: '按产品规则计价',
+        trade_date_proxy: '按交易归属日基准计价',
+        holiday_adjusted: '休市顺延至下一交易日',
+      }[x.pricing_basis]
+    : '';
+const timingHint = (x: Duel) =>
+  [
+    timingLabel(x),
+    x.timing === 'after_close' && x.day === x.recorded ? '当日基准' : '',
+    pricingLabel(x),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 const opinion = (x: Duel) =>
-  x.bp == null ? x.status : '认可度 ' + probability(x.bp) + ' · ' + stance(x.bp);
+  x.bp == null
+    ? x.status
+    : 'AI认可度 ' +
+      probability(x.bp) +
+      ' · ' +
+      (x.official ? (x.pricing_status === 'waiting' ? x.status : '已封存') : stance(x.bp));
 const title = (x: Duel) => names[x.asset] + ' · ' + side(x.side);
 export function useBoard(compact = false, revision?: number) {
   const [data, set] = useState<Board>(),
@@ -53,8 +84,10 @@ export function useBoard(compact = false, revision?: number) {
           set(b);
           fail(false);
           const rollover = Date.parse(b.year + 1 + '-01-01T00:00:00+08:00') - Date.now();
-          const pending = b.cases.some((x) =>
-            ['等待评估', '评估中', '等待重试'].includes(x.status),
+          const pending = b.cases.some(
+            (x) =>
+              ['等待评估', '评估中', '等待重试'].includes(x.status) ||
+              x.settlement_status === 'waiting_price',
           );
           timer = window.setTimeout(
             read,
@@ -231,6 +264,10 @@ function Amount({
                           ? (x.verdict ?? '正式 · 待验证')
                           : (x.excludedReason ?? '仅回放')}
                       </small>
+                      {x.timing && <small>{timingHint(x)}</small>}
+                      {!!x.grace_fields?.length && (
+                        <small>评审时行情等待同步 · 采用 {x.reference_date}</small>
+                      )}
                       <span>{x.reason}</span>
                     </>
                   )}
@@ -294,6 +331,26 @@ function Detail({ x }: { x: Duel }) {
           x.excludedReason
         )}
       </p>
+      {x.timing && (
+        <>
+          <p>{timingHint(x)}</p>
+          <small>
+            交易归属日 {x.recorded} · 实际记录 {bj(x.recorded_at)} · 比赛起价日 {x.day} ·{' '}
+            {x.benchmark_price
+              ? x.benchmark_price.price +
+                (x.benchmark_price.fx ? ' × 汇率 ' + x.benchmark_price.fx : '')
+              : '等待起价'}
+          </small>
+          <small>
+            市场信息截止 {bj(x.market_cutoff)} · 冻结 {bj(x.snapshot_frozen_at)} · 封存{' '}
+            {bj(x.sealed)}
+          </small>
+          <small>
+            AI 行情日期 {x.reference_date ?? '—'} ·{' '}
+            {x.grace_fields?.length ? '评审时行情等待同步，使用宽限期' : '未使用宽限期'}
+          </small>
+        </>
+      )}
       {x.transfer && (
         <p>
           渠道迁移 {cash(x.transfer.fen)} · 净变化 {cash(x.fen)} · 间隔 {x.transfer.days} 天 ·{' '}
@@ -335,7 +392,7 @@ function Detail({ x }: { x: Duel }) {
       {input && (
         <>
           <small>
-            资料截止 {bj(input.cutoff)} · 按时封存截止 {bj(ev.deadline)} · 蓝图{' '}
+            首次确认 {bj(input.first)} · 按时封存截止 {bj(ev.deadline)} · 蓝图{' '}
             {input.blueprint ?? '—'} · 快照 {input.snapshot ?? '—'} · 事前讨论未知
           </small>
           <p>
@@ -377,7 +434,7 @@ function Detail({ x }: { x: Duel }) {
 function Records({ data, ids }: { data: Board; ids: string[] }) {
   const [filters, set] = useState<string[]>([]),
     [limit, more] = useState(20);
-  const columns = ['年份', '资产', '动作', '立场', '状态', '分歧'];
+  const columns = ['年份', '资产', '动作', '立场', '状态', '分歧', '记录时段'];
   const values = (x: Duel) => [
     x.recorded.slice(0, 4),
     names[x.asset],
@@ -391,6 +448,7 @@ function Records({ data, ids }: { data: Board; ids: string[] }) {
           ? '反对'
           : '支持'
       : '不计分',
+    timingLabel(x),
   ];
   const rows = data.cases.filter(
     (x) => ids.includes(x.id) || (!ids.length && x.kind !== 'replay' && x.kind !== 'transfer'),
@@ -432,16 +490,23 @@ function Records({ data, ids }: { data: Board; ids: string[] }) {
                 {title(x)}
                 <small>
                   {x.recorded} · {cash(x.rawFen)}
+                  {x.timing === 'after_close' ? ' · 收盘后记录' : ''}
                 </small>
               </span>
               <span>
                 {opinion(x)}
                 <small data-side={winner(x)}>
-                  {x.official ? (x.verdict ?? '正式 · 待验证') : (x.excludedReason ?? route(x))}
+                  {x.official
+                    ? stance(x.bp) + ' · ' + (x.verdict ?? '正式 · 待验证')
+                    : (x.excludedReason ?? route(x))}
                 </small>
               </span>
               <span>
-                {p?.d == null ? (p?.reason ?? '迁移不计分') : '路径差 ' + pct(p.d)}
+                {x.settlement_status === 'waiting_price'
+                  ? '等待 ' + x.day + ' 基准价'
+                  : p?.d == null
+                    ? (p?.reason ?? '迁移不计分')
+                    : '路径差 ' + pct(p.d)}
                 <small>
                   {p?.day
                     ? 'T+60 · ' + p.day + ' · ' + cash(p.d! * x.fen)
@@ -617,10 +682,13 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
                 <p>
                   {active ? '参评记录' : '研究记录'} {rows.length} 笔 · 待点评{' '}
                   {rows.filter((x) => !x.sealed && x.deadline && x.deadline >= b.asOf).length} ·
-                  待行情{' '}
+                  等待起价 {leaders.filter((x) => x.pricing_status === 'waiting').length} · 待补行情{' '}
                   {
                     leaders.filter(
-                      (x) => horizon(x)?.reason && !horizon(x)?.reason?.startsWith('待到期'),
+                      (x) =>
+                        x.pricing_status !== 'waiting' &&
+                        horizon(x)?.reason &&
+                        !horizon(x)?.reason?.startsWith('待到期'),
                     ).length
                   }{' '}
                   · 待到期 {leaders.filter((x) => horizon(x)?.reason?.startsWith('待到期')).length}
@@ -728,7 +796,7 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
         </p>
         <p>
           认可度衡量第 60 个交易日用户路径严格胜过原状的概率，50% 起为支持。路径差绝对值小于 0.10%
-          为平局。现金按活期年化复利和实际自然日计，美股按两端汇率换算。简记以确认后对应市场首个有效基准收盘为起点，不代表实际成交净值。缺行情不跳日。
+          为平局。现金按活期年化复利和实际自然日计，美股按两端汇率换算。优先按实际计价日或已核实的产品规则计价。简记按交易归属日收盘价估算，休市顺延。盘后评审只用收盘时已公开的事实。上一交易日行情最晚可用到下次开盘前，结算仍等正确起价。
         </p>
         <details className="research-data">
           <summary>
@@ -744,12 +812,20 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
                 {v.asset === 'DIVIDEND' ? '中证红利' : names[v.asset]}　{v.available.length}/
                 {v.required.length}　
                 {v.ready
-                  ? '可评审'
+                  ? v.waiting_for_sync
+                    ? '可评审 · 行情等待同步'
+                    : '可评审'
                   : [
                       ...v.missing.map((k) => '缺少' + titles[k]),
                       ...v.stale.map((k) => titles[k] + '过期'),
                     ].join('、')}
               </summary>
+              {v.waiting_for_sync && (
+                <small>
+                  参考 {v.reference_date} · 待同步 {v.expected_date} · 宽限至{' '}
+                  {bj(v.grace_until ?? undefined)} 前
+                </small>
+              )}
               {v.required.map((k) => {
                 const f = v.indicators[k];
                 return (
@@ -757,7 +833,7 @@ export function Battle({ ids, back }: { ids: string[]; back: () => void }) {
                     <div>
                       <b>{titles[k]}</b>　
                       {f ? (f.unit === 'ratio' ? pct(f.value) : f.value + ' ' + f.unit) : '—'}　
-                      {v.reasons[k] ?? '有效'}
+                      {v.reasons[k] ?? (v.grace_fields.includes(k) ? '同步宽限期' : '有效')}
                     </div>
                     {f && (
                       <>
